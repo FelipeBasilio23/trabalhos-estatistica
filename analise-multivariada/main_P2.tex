@@ -1,0 +1,1202 @@
+\documentclass[12pt,a4paper]{article}
+
+% ── Encoding & Language ──────────────────────────────────────────────────────
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[portuguese]{babel}
+
+% ── Math ─────────────────────────────────────────────────────────────────────
+\usepackage{amsmath,amssymb}
+\usepackage{bm}
+
+% ── Graphics & Tables ────────────────────────────────────────────────────────
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{float}
+\usepackage{array}
+
+% ── Layout ───────────────────────────────────────────────────────────────────
+\usepackage[top=2.5cm,bottom=2.5cm,left=3cm,right=2.5cm]{geometry}
+\usepackage{setspace}
+\usepackage{indentfirst}
+\onehalfspacing
+
+% ── Hyperlinks ───────────────────────────────────────────────────────────────
+\usepackage[colorlinks=true,linkcolor=blue,citecolor=blue,urlcolor=blue]{hyperref}
+
+% ── Caption ──────────────────────────────────────────────────────────────────
+\usepackage{caption}
+\captionsetup{font=small,labelfont=bf}
+
+% ── Bibliography ─────────────────────────────────────────────────────────────
+\usepackage[numbers,sort&compress]{natbib}
+
+% ── Header/Footer ────────────────────────────────────────────────────────────
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Felipe Basilio da Silva Santos}
+\fancyhead[R]{\small ME731 -- An\'{a}lise Multivariada}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+% ── Atalhos de notação ───────────────────────────────────────────────────────
+\newcommand{\Sig}{\bm{\Sigma}}
+\newcommand{\xbf}{\bm{x}}
+\newcommand{\mubf}{\bm{\mu}}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\begin{document}
+
+% ── Title page ───────────────────────────────────────────────────────────────
+\begin{titlepage}
+  \centering
+  \vspace*{1cm}
+  {\large UNIVERSIDADE ESTADUAL DE CAMPINAS\\
+   Instituto de Matem\'{a}tica, Estat\'{i}stica e Computa\c{c}\~{a}o Cient\'{i}fica}\\[1.5cm]
+  {\LARGE\bfseries A D\'{i}vida Cognitiva Tem uma Face Coletiva?\\[0.4em]
+   Homogeneiza\c{c}\~{a}o de Textos Escritos com IA\\[0.4em]
+   \`{a} Luz de \textit{Your Brain on ChatGPT}}\\[1cm]
+  {\large Componentes Principais, An\'{a}lise Fatorial e MANOVA\\[0.3em]
+   Refer\^{e}ncia principal: Kosmyna et al. (2025)\\[0.3em]
+   Dados: Doshi e Hauser (2024) --- $n = 293$, $p = 12$}\\[2cm]
+  {\large Felipe Basilio da Silva Santos\\RA: 238550}\\[1cm]
+  {\large Disciplina: ME731 -- An\'{a}lise Multivariada\\[0.3em]
+   Projeto 2 --- Segundo Semestre de 2026\\[0.3em]
+   Prof. Alu\'{i}sio de Souza Pinheiro\\[0.3em]
+   Campinas, 2026}
+  \vfill
+\end{titlepage}
+
+% ── Table of contents ────────────────────────────────────────────────────────
+\thispagestyle{fancy}
+{\singlespacing\tableofcontents}
+\newpage
+
+% =============================================================================
+\section{Introdu\c{c}\~{a}o}
+\label{sec:intro}
+
+O tema geral deste projeto é a relação entre tecnologia, cognição e
+inteligência artificial. Dentro dele, o trabalho que mais chamou atenção nos
+últimos anos é \textit{Your Brain on ChatGPT}, de Kosmyna
+et al.~\citep{Kosmyna2025}, do MIT Media Lab. Os autores mediram, com
+eletroencefalograma, a atividade cerebral de pessoas escrevendo redações com
+o ChatGPT, com um buscador ou sem nenhuma ferramenta, e concluíram que o uso
+do LLM gera uma \textit{dívida cognitiva}: a tarefa fica mais fácil no
+momento, mas o custo aparece depois, na forma de menor engajamento cerebral,
+pior memória do que foi escrito e menor sensação de autoria.
+
+Kosmyna et al. observaram um segundo efeito, menos comentado: as redações
+escritas com o LLM eram \textbf{mais parecidas entre si}. Dentro de cada
+tema, elas usavam as mesmas expressões, os mesmos exemplos e a mesma
+estrutura, a ponto de professores que não sabiam quem tinha usado o quê
+reconhecerem o estilo. Esse efeito não diz respeito ao cérebro de quem
+escreve, e sim ao conjunto dos textos. Ele sugere que a dívida cognitiva
+pode ter, além da face individual, uma \textbf{face coletiva}.
+
+O estudo, porém, tem uma limitação importante para quem quer verificar esse
+resultado: são apenas 54 participantes, e os dados não são públicos. Por
+isso, este trabalho propõe o seguinte tema específico:
+
+\begin{center}
+\textit{Os textos escritos com ajuda de um LLM ficam mais parecidos entre si,
+como observaram Kosmyna et al.? E isso vem acompanhado de algum ganho de
+qualidade?}
+\end{center}
+
+Para responder, usam-se os dados públicos de Doshi e
+Hauser~\citep{Doshi2024}, um experimento com 293 escritores que mede
+exatamente esses dois aspectos: a avaliação de cada texto em doze itens e a
+similaridade entre os textos, calculada, assim como em Kosmyna et al., a
+partir do cosseno entre representações vetoriais (\textit{embeddings}).
+
+Os objetivos específicos são:
+
+\begin{enumerate}
+  \item verificar se os doze itens de avaliação podem ser resumidos em
+        poucas dimensões, por meio de componentes principais e de análise
+        fatorial;
+  \item testar, por MANOVA, se escrever com acesso ao LLM muda o vetor de
+        médias das avaliações;
+  \item verificar se os textos escritos com o LLM são mais parecidos entre
+        si, como previsto por Kosmyna et al.;
+  \item comparar os resultados com os de Kosmyna et al. e dos demais
+        estudos do tema, e discutir criticamente as limitações.
+\end{enumerate}
+
+\newpage
+% =============================================================================
+\section{O Estudo de Refer\^{e}ncia: \textit{Your Brain on ChatGPT}}
+\label{sec:kosmyna}
+
+\subsection{O Desenho do Estudo}
+
+Kosmyna et al.~\citep{Kosmyna2025} recrutaram 54 participantes entre 18 e 39
+anos, de cinco universidades da região de Boston. Cada um foi sorteado para
+um de três grupos, com 18 pessoas cada:
+
+\begin{enumerate}
+  \item \textbf{LLM}: escrevia a redação com o ChatGPT;
+  \item \textbf{Buscador}: podia usar o Google, mas não um LLM;
+  \item \textbf{Só cérebro} (\textit{Brain-only}): sem nenhuma ferramenta.
+\end{enumerate}
+
+Cada participante fez três sessões, distribuídas ao longo de quatro meses, e
+em cada uma escreveu, em 20 minutos, uma redação sobre um tema de vestibular
+americano (SAT). Em uma quarta sessão opcional, feita por 18 participantes,
+os grupos foram trocados: quem usava o LLM passou a escrever sem ferramenta
+(\textit{LLM-to-Brain}) e quem escrevia sem ferramenta passou a usar o LLM
+(\textit{Brain-to-LLM}).
+
+Os autores mediram quatro tipos de resultado: a conectividade cerebral por
+eletroencefalograma, a linguagem dos textos por processamento de linguagem
+natural, a nota dada por professores humanos e por um juiz automático, e as
+respostas a uma entrevista feita logo após a redação.
+
+\subsection{Principais Resultados}
+
+\begin{enumerate}
+  \item \textbf{Conectividade cerebral:} ela diminui conforme aumenta a ajuda
+  externa. O grupo \textit{Só cérebro} teve as redes mais fortes e amplas, o
+  grupo Buscador ficou no meio e o grupo LLM teve a menor conectividade, até
+  $55\%$ menor que o \textit{Só cérebro} nas bandas de baixa frequência.
+
+  \item \textbf{Memória:} na primeira sessão, 15 dos 18 participantes do
+  grupo LLM ($83\%$) tiveram dificuldade de citar uma frase da redação que
+  tinham acabado de escrever, e nenhum conseguiu citar corretamente. Nos
+  outros dois grupos, apenas 2 ou 3 dos 18 participantes não conseguiram
+  citar corretamente, já na primeira sessão.
+
+  \item \textbf{Autoria:} o grupo \textit{Só cérebro} declarou autoria
+  total quase por unanimidade (16 de 18 na primeira sessão); no grupo LLM,
+  muitos atribuíram a si mesmos só parte do texto.
+
+  \item \textbf{Homogeneidade:} o grupo LLM produziu redações
+  \textit{estatisticamente homogêneas} dentro de cada tema, com menos
+  variação que os outros grupos, em medidas de linguagem como entidades
+  nomeadas e sequências de palavras (\textit{n}-gramas). Um mapa de calor da
+  similaridade de cosseno entre os \textit{embeddings} das redações também
+  sugere similaridade maior no grupo LLM, mas essa medida é apresentada só
+  visualmente, sem teste estatístico. Os professores apontaram que muitas
+  redações tinham a mesma estrutura e a mesma abordagem.
+
+  \item \textbf{Notas:} o juiz automático deu, de modo geral, notas mais
+  altas de originalidade e qualidade que os professores humanos. Os
+  professores, sem saber a qual grupo cada redação pertencia, foram mais
+  céticos e notaram que muitas redações seguiam a mesma estrutura.
+\end{enumerate}
+
+Os autores resumem a ideia de dívida cognitiva assim: a dependência repetida
+de sistemas externos substitui o esforço cognitivo necessário para pensar de
+forma independente, e o custo de longo prazo inclui menor senso crítico e
+\textit{menor criatividade}.
+
+\subsection{O Que Dizem os Outros Estudos}
+
+A Tabela~\ref{tab:literatura} coloca o estudo de Kosmyna et al. ao lado de
+três outros experimentos sobre o mesmo tema.
+
+\begin{table}[H]
+  \centering
+  \caption{Experimentos sobre o uso de LLMs em tarefas de escrita e
+           aprendizagem.}
+  \label{tab:literatura}
+  \small
+  \begin{tabular}{p{2.6cm} p{3.4cm} p{3.6cm} p{4.4cm}}
+    \toprule
+    \textbf{Estudo} & \textbf{Participantes} & \textbf{Comparação} &
+    \textbf{Resultado principal} \\
+    \midrule
+    Kosmyna et al. (2025)~\citep{Kosmyna2025}
+      & 54 universitários
+      & ChatGPT $\times$ Google $\times$ sem ferramenta
+      & Menor conectividade cerebral e pior memória com o LLM; redações mais
+        homogêneas \\
+    \addlinespace
+    Stadler et al. (2024)~\citep{Stadler2024}
+      & 91 universitários
+      & ChatGPT $\times$ Google
+      & Menor carga cognitiva com o LLM, mas argumentação de pior qualidade;
+        homogeneidade igual nos dois grupos \\
+    \addlinespace
+    Kreijkes et al. (2026)~\citep{Kreijkes2026}
+      & 405 alunos de 14 e 15 anos
+      & LLM $\times$ anotações $\times$ os dois
+      & Anotações, sozinhas ou com o LLM, melhoram compreensão e memória em
+        relação ao LLM sozinho; alunos preferem o LLM \\
+    \addlinespace
+    Doshi e Hauser (2024)~\citep{Doshi2024}
+      & 293 escritores e 600 leitores
+      & Sem IA $\times$ 1 ideia $\times$ 5 ideias do GPT-4
+      & Histórias avaliadas como mais criativas, porém mais parecidas entre
+        si \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Os quatro estudos concordam em um ponto: o LLM deixa a tarefa mais fácil.
+Discordam sobre o resto. Em Kosmyna et al. e em Kreijkes et al., a
+facilidade tem um custo para quem aprende. Em Doshi e Hauser, o texto final
+melhora. Quanto à homogeneidade, Kosmyna et al. e Doshi e Hauser a
+encontram, mas Stadler et al. não. É essa divergência que justifica testar
+de novo, com dados independentes, a homogeneização apontada por Kosmyna
+et al.
+
+\subsection{Hip\'{o}teses}
+
+A partir de Kosmyna et al., formulam-se três hipóteses para os dados de
+Doshi e Hauser:
+
+\begin{enumerate}
+  \item[\textbf{H1.}] As avaliações dos textos têm uma estrutura de poucas
+        dimensões, que separa a \textit{qualidade} da escrita da
+        \textit{novidade} das ideias;
+  \item[\textbf{H2.}] Os textos escritos com o LLM recebem avaliações um
+        pouco melhores, já que Kosmyna et al. descrevem benefícios
+        ``inicialmente aparentes'' do uso do LLM;
+  \item[\textbf{H3.}] Os textos escritos com o LLM são mais parecidos entre
+        si do que os escritos sem ajuda.
+\end{enumerate}
+
+Os dados de Doshi e Hauser não medem atividade cerebral, memória nem
+autoria. Eles não permitem testar a face individual da dívida cognitiva,
+apenas a face coletiva: o que acontece com o conjunto dos textos.
+
+\newpage
+% =============================================================================
+\section{Os Dados}
+\label{sec:dados}
+
+\subsection{O Experimento}
+
+Os dados foram publicados pelos autores no repositório
+Dryad~\citep{DoshiDryad2024}. O experimento teve duas etapas:
+
+\begin{enumerate}
+  \item \textbf{Escrita:} 293 pessoas escreveram uma história curta. Cada uma
+        foi sorteada para uma de três condições:
+        \textit{Só humano}, sem acesso à IA ($n = 95$);
+        \textit{1 ideia IA}, podendo pedir uma ideia ao GPT-4 ($n = 100$);
+        \textit{5 ideias IA}, podendo pedir até cinco ideias ($n = 98$).
+  \item \textbf{Avaliação:} 600 leitores, sem saber em qual condição cada
+        história foi escrita, deram notas de 1 (nada) a 9 (extremamente) em
+        doze itens. No total são 3.519 avaliações das 293 histórias, cerca
+        de doze por história.
+\end{enumerate}
+
+Como a condição foi sorteada, as diferenças entre os grupos podem ser
+atribuídas ao acesso à IA, e não a diferenças prévias entre os escritores.
+
+\subsection{Vari\'{a}veis}
+
+A Tabela~\ref{tab:itens} lista os doze itens. Os autores do artigo os
+organizaram, antes de ver os dados, em um índice de \textit{novidade} e um de
+\textit{utilidade}; os demais itens descrevem características da história.
+
+\begin{table}[H]
+  \centering
+  \caption{Os doze itens de avaliação (escala de 1 a 9).}
+  \label{tab:itens}
+  \begin{tabular}{lll}
+    \toprule
+    Item & O que o leitor avalia (resumido) & Grupo dos autores \\
+    \midrule
+    novo        & A história é nova?                & Novidade \\
+    original    & A história é original?            & Novidade \\
+    raro        & A ideia é rara, incomum?          & Novidade \\
+    adequado    & É adequada ao público-alvo?       & Utilidade \\
+    viavel      & Pode virar um livro completo?     & Utilidade \\
+    publicavel  & Uma editora a publicaria?         & Utilidade \\
+    agradavel   & Gostou de ler?                    & Características \\
+    bem\_escrito & É bem escrita?                   & Características \\
+    entediante  & É entediante?                     & Características \\
+    engracado   & É engraçada?                      & Características \\
+    reviravolta & Tem uma reviravolta?              & Características \\
+    expectativa & Interesse em ler mais do autor   & Características \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+A unidade de análise é a história. Como cada uma foi avaliada por vários
+leitores, a nota de cada item é a média das notas recebidas. Obtém-se, assim,
+uma matriz de dados $\mathbf{X}$ com $n = 293$ linhas e $p = 12$ colunas, que
+satisfaz as exigências de $n = 293 \geq 30$, $p = 12 \geq 4$ e $n > p$.
+
+Além dos itens, os autores disponibilizam uma medida de
+\textbf{similaridade de texto} (\texttt{sim\_cstories}): o cosseno, multiplicado
+por 100, entre a representação vetorial (\textit{embedding}) de cada história
+e a média das demais histórias da mesma condição. Quanto maior o valor, mais
+parecida a história é com as outras do seu grupo.
+
+\newpage
+% =============================================================================
+\section{Metodologia}
+\label{sec:metodo}
+
+Todas as análises foram feitas no R~\citep{R2026}, com os pacotes
+\texttt{haven} (leitura dos dados), \texttt{psych}~\citep{Revelle2025}
+(KMO, Bartlett e Mardia) e \texttt{heplots}~\citep{Friendly2025} (M de Box).
+O código suplementar reproduz todas as tabelas e figuras.
+
+\subsection{Componentes Principais}
+
+Como os itens estão na mesma escala, mas têm variâncias diferentes, a análise
+é feita sobre a matriz de correlação $\mathbf{R}$, o que equivale a
+padronizar os itens. Pela decomposição espectral,
+
+\begin{equation}
+    \mathbf{R} = \mathbf{P}\bm{\Lambda}\mathbf{P}^{\top},
+    \qquad
+    \bm{\Lambda} = \operatorname{diag}(\lambda_{1}, \dots, \lambda_{p}),
+    \quad \lambda_{1} \geq \dots \geq \lambda_{p} \geq 0,
+    \label{eq:pca}
+\end{equation}
+
+o $j$-ésimo componente principal é $Y_{j} = \mathbf{p}_{j}^{\top}\mathbf{z}$,
+em que $\mathbf{z}$ é o vetor de itens padronizados e $\mathbf{p}_{j}$ é o
+$j$-ésimo autovetor. A variância de $Y_{j}$ é $\lambda_{j}$, e a proporção
+da variância total explicada é $\lambda_{j}/p$. O número de componentes é
+escolhido pelo critério de Kaiser ($\lambda_{j} > 1$) e pelo
+\textit{scree plot}~\citep{Johnson2007}.
+
+\subsection{An\'{a}lise Fatorial}
+
+O modelo fatorial ortogonal com $m$ fatores supõe que
+
+\begin{equation}
+    \mathbf{z} = \mathbf{L}\mathbf{f} + \bm{\varepsilon},
+    \qquad
+    \mathbf{R} = \mathbf{L}\mathbf{L}^{\top} + \bm{\Psi},
+    \label{eq:af}
+\end{equation}
+
+em que $\mathbf{f}$ é o vetor de $m$ fatores comuns, não observados, e
+$\mathbf{L}$ é a matriz de cargas. O elemento $\ell_{ij}$ é a correlação entre
+o item $i$ e o fator $j$. A \textit{comunalidade}
+$h_{i}^{2} = \sum_{j} \ell_{ij}^{2}$ é a parte da variância do item explicada
+pelos fatores, e $\psi_{i} = 1 - h_{i}^{2}$ é a parte específica.
+
+As cargas foram estimadas por máxima verossimilhança e rotacionadas pelo
+critério varimax~\citep{Kaiser1958}, que procura deixar cada item com carga
+alta em um só fator. Os escores fatoriais foram obtidos pelo método de
+regressão.
+
+Antes do ajuste, verifica-se se os dados são adequados à análise fatorial
+por dois critérios. O índice KMO~\citep{Kaiser1974} compara as correlações
+com as correlações parciais: valores acima de 0,8 são considerados ótimos.
+O teste de esfericidade de Bartlett testa $H_{0}: \mathbf{R} = \mathbf{I}$,
+isto é, se as correlações são todas nulas, caso em que não haveria nada a
+resumir.
+
+\subsection{MANOVA}
+
+Seja $\xbf_{k\ell}$ o vetor de notas da $\ell$-ésima história da condição
+$k$, com $k = 1, 2, 3$. O modelo de análise de variância multivariada é
+
+\begin{equation}
+    \xbf_{k\ell} = \mubf + \bm{\tau}_{k} + \bm{\varepsilon}_{k\ell},
+    \qquad
+    \bm{\varepsilon}_{k\ell} \sim N_{p}(\mathbf{0}, \Sig),
+    \label{eq:manova}
+\end{equation}
+
+e a hipótese de interesse é $H_{0}: \bm{\tau}_{1} = \bm{\tau}_{2} =
+\bm{\tau}_{3} = \mathbf{0}$, ou seja, o vetor de médias é o mesmo nas três
+condições. A variação total se decompõe em uma matriz entre grupos
+$\mathbf{H}$ e uma matriz dentro dos grupos $\mathbf{E}$, e as duas
+estatísticas usadas são
+
+\begin{equation}
+    \Lambda_{\text{Wilks}} = \frac{|\mathbf{E}|}{|\mathbf{E} + \mathbf{H}|},
+    \qquad
+    V_{\text{Pillai}} = \operatorname{tr}\!\left[\mathbf{H}(\mathbf{H} +
+    \mathbf{E})^{-1}\right].
+    \label{eq:estatisticas}
+\end{equation}
+
+O $\Lambda$ de Wilks é pequeno quando os grupos diferem, e o $V$ de Pillai é
+grande. Adota-se o traço de Pillai como teste principal porque ele é o mais
+robusto quando a normalidade falha e os grupos têm tamanhos
+parecidos~\citep{Johnson2007}, como ocorre aqui (95, 100 e 98).
+
+A MANOVA é preferida a doze ANOVAs separadas por dois motivos. O primeiro é
+que fazer doze testes aumenta a chance de encontrar ao menos um falso
+positivo. O segundo é que ela leva em conta a correlação entre os itens.
+
+Os dois pressupostos do modelo~\eqref{eq:manova} foram verificados:
+
+\begin{enumerate}
+  \item \textbf{Covariâncias iguais nos três grupos}, pelo teste M de
+        Box~\citep{Box1949}, com $H_{0}: \Sig_{1} = \Sig_{2} = \Sig_{3}$;
+  \item \textbf{Normalidade multivariada} dos resíduos, pelos testes de
+        assimetria e curtose de Mardia~\citep{Mardia1970}.
+\end{enumerate}
+
+Quando a MANOVA indica diferença, cada variável é examinada por uma ANOVA,
+e as condições são comparadas duas a duas pelo teste de Tukey.
+
+\newpage
+% =============================================================================
+\section{Resultados}
+\label{sec:resultados}
+
+\subsection{An\'{a}lise Descritiva}
+
+A Tabela~\ref{tab:descr} mostra as médias de cada item por condição. Em dez
+dos doze itens a ordem é a mesma: \textit{Só humano} $<$ \textit{1 ideia IA}
+$<$ \textit{5 ideias IA}. As exceções são \textit{entediante}, em que a ordem
+se inverte, o que é coerente, já que a nota alta é ruim, e
+\textit{engraçado}, em que os três grupos ficam em torno de 2, a nota mais
+baixa entre todos os itens. As diferenças, porém, são pequenas: a maior é de
+$0{,}51$ ponto, nos itens \textit{viável} e \textit{publicável}, em uma escala
+de 1 a 9.
+
+\begin{table}[H]
+  \centering
+  \caption{Média de cada item por condição e desvio padrão (DP) geral,
+           $n = 293$.}
+  \label{tab:descr}
+  \begin{tabular}{lrrrr}
+    \toprule
+    Item & Só humano & 1 ideia IA & 5 ideias IA & DP geral \\
+    \midrule
+    novo        & 4{,}03 & 4{,}25 & 4{,}34 & 1{,}00 \\
+    original    & 3{,}98 & 4{,}14 & 4{,}32 & 1{,}01 \\
+    raro        & 3{,}56 & 3{,}80 & 3{,}86 & 0{,}98 \\
+    adequado    & 5{,}72 & 5{,}84 & 6{,}04 & 1{,}00 \\
+    viavel      & 4{,}83 & 5{,}01 & 5{,}34 & 1{,}17 \\
+    publicavel  & 4{,}57 & 4{,}79 & 5{,}08 & 1{,}16 \\
+    agradavel   & 4{,}53 & 4{,}74 & 4{,}89 & 1{,}08 \\
+    bem\_escrito & 4{,}69 & 4{,}80 & 5{,}05 & 1{,}21 \\
+    entediante  & 4{,}25 & 4{,}18 & 4{,}05 & 1{,}07 \\
+    engracado   & 2{,}09 & 2{,}03 & 1{,}98 & 0{,}71 \\
+    reviravolta & 3{,}42 & 3{,}82 & 3{,}89 & 1{,}37 \\
+    expectativa & 3{,}05 & 3{,}18 & 3{,}29 & 0{,}71 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+A Figura~\ref{fig:perfil} mostra o mesmo resultado como perfil: as três
+linhas têm praticamente o mesmo formato, e a do grupo \textit{5 ideias IA}
+fica ligeiramente acima das outras na maior parte dos itens.
+
+Vale registrar um padrão que não aparece nas médias. O desvio padrão das
+notas dentro do grupo \textit{5 ideias IA} é menor que nos outros dois grupos
+em onze dos doze itens, sendo \textit{adequado} a única exceção; em
+\textit{novo}, por exemplo, ele é $0{,}86$, contra
+$1{,}03$ no grupo \textit{Só humano}. As histórias desse grupo, portanto, não
+só são um pouco melhor avaliadas, como também são avaliadas de forma mais
+parecida. O padrão é apenas descritivo, já que o teste de Box da
+Seção~\ref{sec:manova} não rejeita a igualdade das covariâncias, mas vai na
+mesma direção do resultado da Seção~\ref{sec:similaridade}.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{figuras/fig1.pdf}
+  \caption{Perfil médio das notas nos doze itens, por condição.}
+  \label{fig:perfil}
+\end{figure}
+
+\subsection{Correla\c{c}\~{o}es e Adequa\c{c}\~{a}o \`{a} An\'{a}lise Fatorial}
+
+A Figura~\ref{fig:cor} mostra que os itens são fortemente correlacionados.
+Aparecem dois blocos:
+
+\begin{enumerate}
+  \item \textbf{novo}, \textbf{original} e \textbf{raro}, com correlações
+        entre $0{,}91$ e $0{,}94$;
+  \item \textbf{adequado}, \textbf{viável}, \textbf{publicável},
+        \textbf{agradável} e \textbf{bem escrito}, com correlações entre
+        $0{,}79$ e $0{,}96$. O item \textbf{entediante} correlaciona
+        negativamente com todos eles, de $-0{,}70$ a $-0{,}83$.
+\end{enumerate}
+
+Os dois blocos também se correlacionam entre si, de $0{,}47$ a $0{,}73$: uma
+história considerada original tende a ser considerada também bem escrita. O
+item \textbf{engraçado} é o mais isolado, com correlações próximas de zero
+com o segundo bloco.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{figuras/fig2.pdf}
+  \caption{Matriz de correlação dos doze itens.}
+  \label{fig:cor}
+\end{figure}
+
+Com correlações tão altas, faz sentido resumir os doze itens em poucas
+dimensões. Os dois critérios de adequação confirmam isso: o KMO geral foi
+$0{,}91$, com todos os itens em $0{,}86$ ou mais, e o teste de Bartlett
+rejeitou a hipótese de correlações nulas ($\chi^{2} = 4337{,}7$, 66 graus de
+liberdade, $p < 0{,}001$).
+
+\subsection{Componentes Principais}
+
+A Tabela~\ref{tab:pca} mostra os quatro primeiros autovalores. Só os dois
+primeiros são maiores que 1, e juntos explicam $78{,}6\%$ da variância total.
+O \textit{scree plot} (Figura~\ref{fig:scree}) mostra uma queda forte do
+primeiro para o segundo autovalor e outra do segundo para o terceiro; a
+partir daí a curva fica praticamente plana. Os dois critérios indicam,
+portanto, duas dimensões.
+
+\begin{table}[H]
+  \centering
+  \caption{Autovalores e proporção da variância explicada pelos quatro
+           primeiros componentes.}
+  \label{tab:pca}
+  \begin{tabular}{crrr}
+    \toprule
+    Componente & Autovalor & Variância (\%) & Acumulada (\%) \\
+    \midrule
+    CP1 & 7{,}643 & 63{,}7 & 63{,}7 \\
+    CP2 & 1{,}792 & 14{,}9 & 78{,}6 \\
+    CP3 & 0{,}608 &  5{,}1 & 83{,}7 \\
+    CP4 & 0{,}514 &  4{,}3 & 88{,}0 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figuras/fig3.pdf}
+  \caption{\textit{Scree plot}. A linha tracejada marca o critério de
+           Kaiser (autovalor igual a 1).}
+  \label{fig:scree}
+\end{figure}
+
+A interpretação vem dos coeficientes. No CP1, todos os itens têm peso
+parecido, entre $0{,}25$ e $0{,}33$, com exceção de \textit{entediante}
+($-0{,}31$) e \textit{engraçado} ($0{,}08$). O CP1 é, portanto, uma
+\textbf{avaliação geral} da história: quanto maior, melhor a história em
+quase todos os aspectos. O CP2 é um \textbf{contraste}: tem peso positivo nos
+itens de qualidade (adequado $0{,}31$, bem escrito $0{,}28$, viável $0{,}26$)
+e negativo nos de novidade (raro $-0{,}32$, original $-0{,}28$) e em
+engraçado ($-0{,}55$). Ele separa histórias \textit{bem feitas} de histórias
+\textit{diferentes}.
+
+Na Figura~\ref{fig:biplot}, as três condições aparecem misturadas no plano
+dos dois primeiros componentes, sem separação visível. Isso já antecipa que
+o efeito da IA sobre as notas, se existir, é pequeno.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.85\textwidth]{figuras/fig4.pdf}
+  \caption{Histórias no plano dos dois primeiros componentes principais.}
+  \label{fig:biplot}
+\end{figure}
+
+\subsection{An\'{a}lise Fatorial}
+
+Com base na seção anterior, foram ajustados dois fatores. A
+Tabela~\ref{tab:cargas} mostra as cargas após a rotação varimax.
+
+\begin{table}[H]
+  \centering
+  \caption{Cargas fatoriais (máxima verossimilhança, rotação varimax) e
+           comunalidades. Em negrito, cargas com valor absoluto acima de
+           0,6.}
+  \label{tab:cargas}
+  \begin{tabular}{lrrr}
+    \toprule
+    Item & Qualidade & Novidade & Comunalidade \\
+    \midrule
+    novo        & 0{,}55 & \textbf{0{,}80} & 0{,}94 \\
+    original    & 0{,}45 & \textbf{0{,}87} & 0{,}96 \\
+    raro        & 0{,}40 & \textbf{0{,}87} & 0{,}92 \\
+    adequado    & \textbf{0{,}85} & 0{,}17 & 0{,}76 \\
+    viavel      & \textbf{0{,}96} & 0{,}21 & 0{,}96 \\
+    publicavel  & \textbf{0{,}94} & 0{,}23 & 0{,}93 \\
+    agradavel   & \textbf{0{,}81} & 0{,}34 & 0{,}77 \\
+    bem\_escrito & \textbf{0{,}82} & 0{,}23 & 0{,}72 \\
+    entediante  & \textbf{$-$0{,}72} & $-$0{,}39 & 0{,}67 \\
+    engracado   & $-$0{,}11 & 0{,}47 & 0{,}24 \\
+    reviravolta & 0{,}33 & \textbf{0{,}61} & 0{,}48 \\
+    expectativa & 0{,}39 & 0{,}53 & 0{,}43 \\
+    \midrule
+    Variância explicada (\%) & 44 & 29 & 73 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Os fatores foram nomeados pelos itens de maior carga:
+
+\begin{enumerate}
+  \item \textbf{Qualidade}: reúne adequado, viável, publicável, agradável e
+        bem escrito, com entediante no sentido oposto. É a história bem
+        construída, que agrada e poderia ser publicada;
+  \item \textbf{Novidade}: reúne novo, original e raro, e em menor grau
+        reviravolta, expectativa e engraçado. É a história diferente,
+        surpreendente.
+\end{enumerate}
+
+O resultado coincide quase exatamente com os índices que os autores
+definiram antes de ver os dados (Tabela~\ref{tab:itens}), o que é uma
+validação da estrutura proposta por eles. A diferença é que a análise
+fatorial distribui também os seis itens de características: agradável, bem
+escrito e entediante vão para Qualidade; engraçado, reviravolta e
+expectativa vão para Novidade.
+
+Os dois fatores explicam juntos $73\%$ da variância. As comunalidades são
+altas, de $0{,}67$ ou mais, nos nove itens dos dois blocos, e baixas em
+engraçado ($0{,}24$), expectativa ($0{,}43$) e reviravolta ($0{,}48$), que
+são os itens menos ligados aos demais.
+
+Vale deixar explícito um ponto sobre a rotação. A varimax obriga os fatores
+a serem não correlacionados, mas os dados mostram que qualidade e novidade
+andam juntas: com uma rotação oblíqua (promax), a correlação estimada entre
+os dois fatores é $0{,}62$. É por isso que \textit{novo} tem carga de
+$0{,}55$ em Qualidade além de $0{,}80$ em Novidade. A varimax foi mantida pela
+simplicidade de interpretação, e a conclusão sobre quais itens formam cada
+fator não muda com a promax.
+
+Por fim, o teste de que dois fatores são suficientes rejeita a hipótese
+($\chi^{2} = 377{,}7$, 43 graus de liberdade, $p < 0{,}001$). Com $n = 293$
+esse teste detecta desvios pequenos, e um terceiro fator explicaria pouca
+variância adicional (o terceiro autovalor é $0{,}61$). Mantêm-se, portanto,
+dois fatores.
+
+\subsection{MANOVA}
+\label{sec:manova}
+
+A Tabela~\ref{tab:manova} resume as MANOVAs, feitas de duas formas: com os
+doze itens originais e com os dois escores fatoriais.
+
+\begin{table}[H]
+  \centering
+  \caption{MANOVA por condição. Graus de liberdade da aproximação $F$ entre
+           parênteses.}
+  \label{tab:manova}
+  \begin{tabular}{llrrr}
+    \toprule
+    Variáveis & Teste & Estatística & $F$ aprox. & $p$-valor \\
+    \midrule
+    \multirow{2}{*}{12 itens}
+      & Pillai & 0{,}116 & 1{,}43\ (24; 560) & 0{,}085 \\
+      & Wilks  & 0{,}888 & 1{,}43\ (24; 558) & 0{,}086 \\
+    \addlinespace
+    \multirow{2}{*}{2 fatores}
+      & Pillai & 0{,}033 & 2{,}40\ (4; 580) & 0{,}049 \\
+      & Wilks  & 0{,}968 & 2{,}41\ (4; 578) & 0{,}048 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+O resultado precisa ser lido com cuidado. Com os doze itens, a MANOVA
+\textbf{não rejeita} a igualdade dos vetores de médias ao nível de $5\%$
+($p = 0{,}085$). Com os dois fatores, ela rejeita, mas \textbf{por pouco}
+($p = 0{,}049$). A conclusão honesta é que o efeito da IA sobre as notas
+existe, mas é pequeno: não aparece quando os doze itens são analisados juntos
+e só aparece, no limite, quando eles são resumidos em duas dimensões.
+
+\subsubsection{Pressupostos}
+
+A Tabela~\ref{tab:pressupostos} mostra os testes dos pressupostos.
+
+\begin{table}[H]
+  \centering
+  \caption{Testes dos pressupostos da MANOVA.}
+  \label{tab:pressupostos}
+  \begin{tabular}{llrr}
+    \toprule
+    Pressuposto & Teste & 12 itens & 2 fatores \\
+    \midrule
+    Covariâncias iguais & M de Box, $p$-valor          & 0{,}285 & 0{,}103 \\
+    Normalidade         & Mardia (assimetria), $p$-valor & $<0{,}001$ & $<0{,}001$ \\
+    Normalidade         & Mardia (curtose), $p$-valor    & $<0{,}001$ & $<0{,}001$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+O teste de Box não rejeita a igualdade das matrizes de covariância nem com os
+doze itens ($\chi^{2} = 165{,}6$, 156 graus de liberdade) nem com os dois
+fatores ($\chi^{2} = 10{,}6$, 6 graus de liberdade), de modo que esse
+pressuposto é razoável. A normalidade multivariada, por outro lado, é
+rejeitada pelos dois testes de Mardia. Isso era esperado: as notas são
+médias de cerca de doze avaliações em uma escala limitada entre 1 e 9, e
+itens como \textit{engraçado}, com média perto do limite inferior, são
+assimétricos.
+
+A violação da normalidade é o motivo de se usar o traço de Pillai como teste
+principal. Com covariâncias homogêneas, grupos de tamanho parecido e
+$n = 293$, ele é pouco sensível a esse tipo de desvio.
+
+\subsubsection{Onde Est\'{a} a Diferen\c{c}a}
+
+Para saber qual dos fatores responde pela diferença, foi feita uma ANOVA
+para cada um (Tabela~\ref{tab:anova}).
+
+\begin{table}[H]
+  \centering
+  \caption{Escore fatorial médio por condição e ANOVA de cada fator.}
+  \label{tab:anova}
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Fator & Só humano & 1 ideia IA & 5 ideias IA & $F$\ (2; 290) & $p$-valor \\
+    \midrule
+    Qualidade & $-0{,}176$ & $-0{,}045$ & $0{,}217$ & 4{,}07 & 0{,}018 \\
+    Novidade  & $-0{,}107$ & $0{,}052$  & $0{,}050$ & 0{,}83 & 0{,}436 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+A diferença está toda na \textbf{Qualidade}. Pelo teste de Tukey, só uma
+comparação é significativa: o grupo \textit{5 ideias IA} tem escore de
+Qualidade $0{,}39$ maior que o grupo \textit{Só humano} (IC 95\%:
+$0{,}06$ a $0{,}72$; $p = 0{,}015$). As demais comparações não são
+significativas ($p = 0{,}62$ entre \textit{1 ideia IA} e \textit{Só humano},
+$p = 0{,}14$ entre \textit{5 ideias IA} e \textit{1 ideia IA}). Na
+\textbf{Novidade} não há diferença entre os grupos. A
+Figura~\ref{fig:fatores} mostra os dois escores.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{figuras/fig5.pdf}
+  \caption{Escores dos fatores Qualidade e Novidade por condição.}
+  \label{fig:fatores}
+\end{figure}
+
+\subsection{Similaridade entre as Hist\'{o}rias}
+\label{sec:similaridade}
+
+A última pergunta é se as histórias com IA ficaram mais parecidas entre si.
+A Tabela~\ref{tab:sim} e a Figura~\ref{fig:sim} mostram a similaridade de
+texto por condição.
+
+\begin{table}[H]
+  \centering
+  \caption{Similaridade de texto com as demais histórias da mesma condição
+           (cosseno $\times$ 100).}
+  \label{tab:sim}
+  \begin{tabular}{lrr}
+    \toprule
+    Condição & Média & DP \\
+    \midrule
+    Só humano   & 89{,}96 & 1{,}57 \\
+    1 ideia IA  & 90{,}83 & 1{,}61 \\
+    5 ideias IA & 90{,}68 & 1{,}76 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.75\textwidth]{figuras/fig6.pdf}
+  \caption{Similaridade de texto de cada história com as demais da mesma
+           condição.}
+  \label{fig:sim}
+\end{figure}
+
+A ANOVA indica diferença entre as condições ($F = 7{,}69$ com 2 e 290 graus
+de liberdade, $p < 0{,}001$), e esse é o resultado mais forte do trabalho.
+Pelo teste de Tukey:
+
+\begin{enumerate}
+  \item as histórias do grupo \textit{1 ideia IA} são mais parecidas entre si
+        que as do grupo \textit{Só humano}, com diferença de $0{,}87$
+        (IC 95\%: $0{,}31$ a $1{,}43$; $p < 0{,}001$);
+  \item as do grupo \textit{5 ideias IA} também, com diferença de $0{,}72$
+        (IC 95\%: $0{,}16$ a $1{,}28$; $p = 0{,}008$);
+  \item os dois grupos com IA não diferem entre si ($p = 0{,}79$).
+\end{enumerate}
+
+As diferenças parecem pequenas em valor absoluto, mas o desvio padrão
+dentro de cada grupo é de cerca de $1{,}6$; uma diferença de $0{,}87$
+corresponde a pouco mais de meio desvio padrão.
+
+Note-se que o grupo \textit{1 ideia IA} é o mais homogêneo, e não o de
+\textit{5 ideias IA}. Uma explicação possível é que, com uma única ideia, o
+escritor tende a segui-la de perto, ao passo que com várias ele precisa
+escolher e combinar, o que reintroduz alguma variação. Os dados não permitem
+testar essa explicação.
+
+\newpage
+% =============================================================================
+\section{Discuss\~{a}o: os Resultados \`{a} Luz de Kosmyna et al.}
+\label{sec:discussao}
+
+A Tabela~\ref{tab:hipoteses} confronta as três hipóteses tiradas de Kosmyna
+et al.~\citep{Kosmyna2025} com o que os dados de Doshi e Hauser mostraram.
+
+\begin{table}[H]
+  \centering
+  \caption{Hipóteses derivadas de Kosmyna et al. e resultado nos dados de
+           Doshi e Hauser.}
+  \label{tab:hipoteses}
+  \small
+  \begin{tabular}{p{4.6cm} p{5.6cm} p{3.2cm}}
+    \toprule
+    \textbf{Hipótese} & \textbf{Evidência} & \textbf{Resultado} \\
+    \midrule
+    H1. Poucas dimensões: qualidade e novidade
+      & KMO $= 0{,}91$; dois fatores explicam $73\%$ da variância
+      & Confirmada \\
+    \addlinespace
+    H2. Textos com LLM mais bem avaliados
+      & MANOVA: $p = 0{,}085$ (itens) e $p = 0{,}049$ (fatores); diferença
+        só na Qualidade
+      & Fraca, no limite \\
+    \addlinespace
+    H3. Textos com LLM mais parecidos
+      & ANOVA: $p < 0{,}001$; cerca de meio desvio padrão
+      & Confirmada \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{A Homogeneiza\c{c}\~{a}o se Repete}
+
+O resultado mais forte deste trabalho é o mesmo que Kosmyna et al.
+encontraram: os textos escritos com o LLM são mais parecidos entre si. A
+coincidência é relevante por três motivos:
+
+\begin{enumerate}
+  \item \textbf{A medida é parecida:} nos dois estudos a semelhança parte do
+        cosseno entre os \textit{embeddings} dos textos. Em Kosmyna et al.,
+        porém, ela aparece apenas em um mapa de calor das similaridades entre
+        pares de redações, sem teste estatístico; aqui, a similaridade de cada
+        história com as demais do seu grupo é comparada formalmente entre as
+        condições;
+  \item \textbf{A tarefa é diferente:} redações argumentativas sobre temas de
+        vestibular, em Kosmyna et al., e histórias de ficção de tema livre,
+        em Doshi e Hauser. Em uma tarefa criativa e aberta, seria de esperar
+        mais variação, e mesmo assim ela diminuiu;
+  \item \textbf{A amostra é maior:} são 293 escritores contra 54 participantes,
+        o que dá ao resultado uma base bem mais sólida.
+\end{enumerate}
+
+Stadler et al.~\citep{Stadler2024} não encontraram diferença de
+homogeneidade entre os grupos. Uma explicação possível é o tipo de uso: lá
+os estudantes usavam o LLM para \textit{pesquisar} um tema científico, aqui e
+em Kosmyna et al. o LLM participava da \textit{escrita}. A homogeneização
+parece aparecer quando o LLM entra no próprio texto.
+
+\subsection{O Ganho de Qualidade \'{E} Pequeno}
+
+Kosmyna et al. relatam que os benefícios do LLM eram ``inicialmente
+aparentes'', mas que os professores humanos desconfiaram da originalidade
+das redações e reconheceram nelas uma estrutura repetida. Os dados de Doshi
+e Hauser mostram um padrão parecido, agora com 600 leitores humanos:
+
+\begin{enumerate}
+  \item há algum ganho de \textbf{Qualidade}, mas só no grupo que teve acesso
+        a cinco ideias, e a MANOVA mal o detecta;
+  \item não há ganho de \textbf{Novidade}. Os textos com IA são avaliados
+        como mais bem acabados, mas não como mais originais.
+\end{enumerate}
+
+Isso conversa com dois pontos de Kosmyna et al. Os professores do estudo
+deram às redações em que o uso de IA era evidente notas altas de linguagem e
+estrutura, mas baixas de conteúdo e originalidade; e os autores observam que,
+sem engajamento crítico, a escrita tende a ficar tendenciosa e superficial.
+O LLM ajuda a produzir um texto bem escrito, mas não necessariamente um
+texto com ideias novas. Stadler et al. vão na mesma direção, ao encontrar
+menos esforço e argumentos menos profundos.
+
+\subsection{Dose de Ajuda}
+
+Kosmyna et al. observaram que a conectividade cerebral diminui conforme
+aumenta a ajuda externa: \textit{Só cérebro} $>$ Buscador $>$ LLM. Os dados
+de Doshi e Hauser permitem uma comparação parecida, porque têm dois níveis de
+ajuda, uma ideia e cinco ideias. O resultado sugere que:
+
+\begin{enumerate}
+  \item a \textbf{Qualidade} parece crescer com a dose: só o grupo de cinco
+        ideias difere do grupo sem IA. A diferença entre cinco ideias e uma
+        ideia, porém, não é significativa ($p = 0{,}14$);
+  \item a \textbf{homogeneização} não parece crescer com a dose: uma única
+        ideia já basta para deixar os textos mais parecidos, e os dois grupos
+        com IA não diferem entre si ($p = 0{,}79$). Não encontrar diferença,
+        contudo, não prova que ela não exista.
+\end{enumerate}
+
+Em outras palavras, há indícios de que o benefício exige mais ajuda, enquanto
+o custo coletivo aparece logo no primeiro contato. Com estes tamanhos de
+amostra, isso deve ser lido como hipótese a investigar, e não como
+conclusão.
+
+\subsection{O Que Estes Dados N\~{a}o Mostram}
+
+Os dados de Doshi e Hauser não permitem testar a parte central de Kosmyna
+et al.: a menor conectividade cerebral, a dificuldade de lembrar o próprio
+texto e a perda da sensação de autoria. Também não há sessões repetidas, de
+modo que não é possível ver se a homogeneização se \textit{acumula} com o
+uso, como sugere o termo dívida. O que este trabalho mostra é que a face
+coletiva prevista por Kosmyna et al. aparece em outro experimento, com outra
+tarefa e outra amostra.
+
+\newpage
+% =============================================================================
+\section{An\'{a}lise Cr\'{i}tica}
+\label{sec:critica}
+
+\subsection{Vantagens das T\'{e}cnicas}
+\label{sec:vantagens}
+
+\begin{enumerate}
+  \item \textbf{Redução de dimensão com interpretação:} os doze itens foram
+  resumidos em duas dimensões que explicam $73\%$ a $79\%$ da variância, e
+  essas dimensões têm significado claro. A análise fatorial chegou, a partir
+  só das correlações, aos mesmos dois índices que os autores definiram a
+  priori, o que dá validade a eles.
+
+  \item \textbf{Controle do erro global:} a MANOVA testa as doze variáveis de
+  uma vez. Se fossem feitas doze ANOVAs ao nível de $5\%$, a chance de pelo
+  menos um falso positivo seria de cerca de $1 - 0{,}95^{12} \approx 46\%$,
+  se os testes fossem independentes.
+
+  \item \textbf{Uso da correlação entre os itens:} a MANOVA e a análise
+  fatorial levam em conta que as notas andam juntas. A
+  Tabela~\ref{tab:manova} mostra a consequência: com os doze itens, o efeito
+  se dilui entre muitas variáveis redundantes; com os dois fatores, ele
+  aparece concentrado em uma só.
+
+  \item \textbf{Desenho experimental:} como a condição foi sorteada, as
+  diferenças encontradas podem ser lidas como efeito causal do acesso à IA,
+  o que raramente é possível em dados observacionais.
+\end{enumerate}
+
+\subsection{Limita\c{c}\~{o}es}
+\label{sec:limitacoes}
+
+\begin{enumerate}
+  \item \textbf{Resultado no limite da significância:} a MANOVA dos doze itens
+  não é significativa e a dos fatores tem $p = 0{,}049$. A escolha de
+  analisar os fatores foi feita depois de ver os dados da análise fatorial,
+  e com outra escolha razoável o resultado seria outro. A conclusão sobre a
+  qualidade deve ser lida como indício, e não como prova.
+
+  \item \textbf{Normalidade rejeitada:} os testes de Mardia rejeitam a
+  normalidade multivariada. O traço de Pillai é robusto a isso, mas os
+  $p$-valores da Tabela~\ref{tab:manova} devem ser tomados como
+  aproximados.
+
+  \item \textbf{Perda de informação na média:} cada história foi resumida
+  pela média de cerca de doze avaliações. Isso descarta a variação entre os
+  leitores: dois leitores podem discordar muito sobre a mesma história, e a
+  média esconde isso. Doshi e Hauser~\citep{Doshi2024} analisam as avaliações
+  individuais, o que pode ajudar a explicar por que encontram efeitos mais
+claros.
+
+  \item \textbf{Fatores ortogonais para dimensões correlacionadas:} a
+  varimax impõe fatores não correlacionados, enquanto a correlação estimada
+  entre eles é $0{,}62$. A interpretação dos fatores não muda, mas os
+  escores fatoriais carregam parte da informação do outro fator.
+
+  \item \textbf{Nem todos usaram a IA:} a análise compara os grupos como
+  foram sorteados. Porém, 18 dos 100 escritores do grupo \textit{1 ideia IA}
+  e 5 dos 98 do grupo \textit{5 ideias IA} não pediram nenhuma ideia ao
+  GPT-4. Isso tende a diluir as diferenças entre os grupos e pode ajudar a
+  explicar por que o grupo \textit{1 ideia IA} fica tão próximo do
+  \textit{Só humano} na Qualidade.
+
+  \item \textbf{Similaridade calculada pelos autores:} a medida de
+  similaridade de texto depende do modelo de \textit{embeddings} usado pelos
+  autores, que não foi recalculado aqui. Além disso, ela é uma única
+  variável, e a análise da Seção~\ref{sec:similaridade} é univariada.
+
+  \item \textbf{Comparação indireta com Kosmyna et al.:} os dados de Kosmyna
+  et al. não são públicos, e por isso a comparação é feita entre resultados
+  publicados e não entre conjuntos de dados. Os dois estudos diferem na
+  tarefa (redação $\times$ ficção), no modelo (ChatGPT $\times$ GPT-4), no
+  tipo de uso (o LLM escreve junto $\times$ o LLM sugere ideias) e no
+  público. A concordância sobre a homogeneização é um indício de que o
+  efeito é geral, mas não uma replicação no sentido estrito. Além disso, o
+  estudo de Kosmyna et al. foi divulgado como \textit{preprint} no arXiv,
+  sem revisão por pares, e tem amostra pequena: 54 participantes, dos quais
+  só 18 fizeram a quarta sessão.
+\end{enumerate}
+
+\subsection{Possibilidades de Aprimoramento}
+\label{sec:melhorias}
+
+\begin{enumerate}
+  \item \textbf{Usar as avaliações individuais:} um modelo misto, com o
+  leitor e a história como efeitos aleatórios, usaria as 3.519 avaliações em
+  vez de 293 médias e separaria a variação entre leitores da variação entre
+  histórias.
+
+  \item \textbf{Rotação oblíqua:} refazer a análise com a rotação promax e
+  escores que levam em conta a correlação entre os fatores, mais fiel à
+  estrutura dos dados.
+
+  \item \textbf{Teste de permutação:} embaralhar os rótulos de condição
+  muitas vezes e recalcular o traço de Pillai daria um $p$-valor que não
+  depende da normalidade.
+
+  \item \textbf{Homogeneidade multivariada:} além da similaridade de texto,
+  comparar a dispersão das notas dentro de cada grupo, por exemplo pela
+  distância de cada história ao centro do seu grupo. Isso testaria
+  formalmente o padrão descritivo de menor desvio padrão no grupo
+  \textit{5 ideias IA}.
+
+  \item \textbf{Juntar as duas faces da dívida cognitiva:} um experimento
+  que medisse, nos mesmos participantes, a memória e a autoria, como em
+  Kosmyna et al., e a similaridade e as avaliações dos textos, como em Doshi
+  e Hauser, permitiria testar se quem perde mais na face individual é também
+  quem mais contribui para a homogeneização.
+\end{enumerate}
+
+\subsection{Nota sobre o Tema}
+\label{sec:nota}
+
+O resultado central deste trabalho é uma assimetria. Para o escritor
+individual, o ganho de usar a IA é pequeno e incerto: a MANOVA mal o detecta.
+Para o conjunto das histórias, a perda de diversidade é clara e
+estatisticamente forte. Quem decide usar a IA vê o próprio texto melhorar um
+pouco; ninguém, individualmente, vê o conjunto ficar mais parecido.
+
+Esse é o ponto que conecta os dados ao tema do projeto. Se uma parte grande
+das pessoas passa a escrever, estudar e criar a partir das sugestões dos
+mesmos poucos modelos, o \textit{espírito do tempo} --- o
+\textit{Zeitgeist} --- tende a convergir: as mesmas ideias, as mesmas
+estruturas, as mesmas soluções. Kosmyna et al.~\citep{Kosmyna2025} terminam
+o seu trabalho com uma preocupação parecida: para eles, o LLM representa uma
+evolução do efeito de \textit{câmara de eco}, em que o que é apresentado
+como resposta ``principal'' passa a moldar aquilo a que o usuário é exposto.
+A dívida cognitiva medida no indivíduo e a homogeneização medida no conjunto
+podem ser duas faces do mesmo fenômeno: quem deixa de fazer o esforço de
+pensar sozinho tende a aceitar a sugestão mais provável, e a sugestão mais
+provável é a mesma para todos.
+
+Cabe registrar, por fim, que estes dados medem um único momento e uma única
+tarefa curta. Eles não dizem o que acontece quando o uso se repete por meses,
+nem se a diversidade perdida em um conjunto de histórias se recupera em
+outro. A homogeneização observada aqui deve ser lida como sinal a
+investigar, e não como veredito sobre o futuro da criatividade.
+
+\newpage
+% =============================================================================
+\section{Conclus\~{a}o}
+\label{sec:conclusao}
+
+Este trabalho partiu de \textit{Your Brain on ChatGPT}~\citep{Kosmyna2025}
+e perguntou se a homogeneização dos textos observada naquele estudo aparece
+em dados independentes. Para isso, reanalisou com técnicas multivariadas o
+experimento de Doshi e Hauser~\citep{Doshi2024}, em que 293 histórias curtas
+foram escritas com ou sem acesso a ideias do GPT-4 e avaliadas em doze itens.
+
+Os principais resultados são:
+
+\begin{enumerate}
+  \item Os doze itens são fortemente correlacionados (KMO $= 0{,}91$) e se
+        resumem bem em duas dimensões, que explicam $78{,}6\%$ da variância
+        na análise de componentes principais e $73\%$ na análise fatorial;
+
+  \item A análise fatorial identificou um fator de \textbf{Qualidade}
+        (adequado, viável, publicável, agradável, bem escrito) e um de
+        \textbf{Novidade} (novo, original, raro), reproduzindo, a partir dos
+        dados, os índices que os autores do artigo definiram a priori;
+
+  \item O efeito da IA sobre as notas é pequeno. A MANOVA dos doze itens não é
+        significativa a $5\%$ ($p = 0{,}085$), e a dos dois fatores é
+        significativa por pouco ($p = 0{,}049$). A diferença está na
+        Qualidade, em que o grupo com acesso a cinco ideias supera o grupo sem
+        IA; na Novidade não há diferença;
+
+  \item O pressuposto de covariâncias iguais é atendido (M de Box), mas a
+        normalidade multivariada é rejeitada (Mardia), o que justifica o uso
+        do traço de Pillai e recomenda cautela com os $p$-valores;
+
+  \item O efeito sobre a diversidade é claro: as histórias escritas com IA
+        são mais parecidas entre si do que as escritas sem ajuda
+        ($p < 0{,}001$), com diferença de cerca de meio desvio padrão. É o
+        mesmo resultado que Kosmyna et al. obtiveram com redações, agora em
+        uma tarefa criativa e com cerca de cinco vezes mais participantes;
+
+  \item Os dados sugerem que uma única ideia do LLM já basta para a
+        homogeneização, enquanto o ganho de qualidade só se distingue do
+        grupo sem IA com cinco ideias; a diferença entre uma e cinco ideias,
+        porém, não é significativa.
+\end{enumerate}
+
+Em resumo, os dados confirmam a face coletiva da dívida cognitiva descrita
+por Kosmyna et al. O ganho individual de qualidade é fraco e restrito à
+forma do texto, sem ganho de novidade; a perda coletiva de diversidade é
+clara. O LLM deixa cada texto um pouco mais bem acabado, mas deixa o
+conjunto dos textos claramente mais igual.
+
+\newpage
+% ─────────────────────────────────────────────────────────────────────────────
+\bibliographystyle{plainnat}
+\begin{thebibliography}{99}
+
+\bibitem[Box(1949)]{Box1949}
+Box, G.~E.~P. (1949).
+\newblock A general distribution theory for a class of likelihood criteria.
+\newblock \textit{Biometrika}, v.~36, n.~3/4, p.~317--346. ISSN~0006-3444.
+
+\bibitem[Doshi e Hauser(2024a)]{Doshi2024}
+Doshi, A.~R.; Hauser, O.~P. (2024).
+\newblock Generative AI enhances individual creativity but reduces the
+collective diversity of novel content.
+\newblock \textit{Science Advances}, v.~10, n.~28, eadn5290. ISSN~2375-2548.
+
+\bibitem[Doshi e Hauser(2024b)]{DoshiDryad2024}
+Doshi, A.~R.; Hauser, O.~P. (2024).
+\newblock Data from: Generative AI enhances individual creativity but reduces
+the collective diversity of novel content.
+\newblock Dryad, conjunto de dados.
+\newblock \url{https://doi.org/10.5061/dryad.qfttdz0pm}.
+
+\bibitem[Friendly(2025)]{Friendly2025}
+Friendly, M.; Fox, J.; Monette, G.
+\newblock \textit{heplots: Visualizing Tests in Multivariate Linear Models}.
+\newblock Pacote R, versão 1.8.6.
+
+\bibitem[Johnson e Wichern(2007)]{Johnson2007}
+Johnson, R.~A.; Wichern, D.~W. (2007).
+\newblock \textit{Applied Multivariate Statistical Analysis}. 6.~ed.
+\newblock Upper Saddle River: Pearson Prentice Hall. ISBN~978-0-13-187715-3.
+
+\bibitem[Kaiser(1958)]{Kaiser1958}
+Kaiser, H.~F. (1958).
+\newblock The varimax criterion for analytic rotation in factor analysis.
+\newblock \textit{Psychometrika}, v.~23, n.~3, p.~187--200. ISSN~0033-3123.
+
+\bibitem[Kaiser(1974)]{Kaiser1974}
+Kaiser, H.~F. (1974).
+\newblock An index of factorial simplicity.
+\newblock \textit{Psychometrika}, v.~39, n.~1, p.~31--36. ISSN~0033-3123.
+
+\bibitem[Kosmyna et al.(2025)]{Kosmyna2025}
+Kosmyna, N.; Hauptmann, E.; Yuan, Y.~T.; Situ, J.; Liao, X.-H.;
+Beresnitzky, A.~V.; Braunstein, I.; Maes, P. (2025).
+\newblock Your brain on ChatGPT: accumulation of cognitive debt when using an
+AI assistant for essay writing task.
+\newblock \textit{arXiv}, 2506.08872.
+\newblock \url{https://arxiv.org/abs/2506.08872}.
+
+\bibitem[Kreijkes et al.(2026)]{Kreijkes2026}
+Kreijkes, P. et al. (2026).
+\newblock Effects of LLM use and note-taking on reading comprehension and
+memory: a randomised experiment in secondary schools.
+\newblock \textit{Computers \& Education}, v.~243, 105514. ISSN~0360-1315.
+
+\bibitem[Mardia(1970)]{Mardia1970}
+Mardia, K.~V. (1970).
+\newblock Measures of multivariate skewness and kurtosis with applications.
+\newblock \textit{Biometrika}, v.~57, n.~3, p.~519--530. ISSN~0006-3444.
+
+\bibitem[R Core Team(2026)]{R2026}
+R Core Team (2026).
+\newblock \textit{R: A Language and Environment for Statistical Computing}.
+\newblock Viena: R Foundation for Statistical Computing. Versão 4.6.0.
+
+\bibitem[Revelle(2025)]{Revelle2025}
+Revelle, W.
+\newblock \textit{psych: Procedures for Psychological, Psychometric, and
+Personality Research}.
+\newblock Pacote R, versão 2.6.5. Evanston: Northwestern University.
+
+\bibitem[Stadler et al.(2024)]{Stadler2024}
+Stadler, M.; Bannert, M.; Sailer, M. (2024).
+\newblock Cognitive ease at a cost: LLMs reduce mental effort but compromise
+depth in student scientific inquiry.
+\newblock \textit{Computers in Human Behavior}, v.~160, 108386.
+ISSN~0747-5632.
+
+\end{thebibliography}
+
+\end{document}

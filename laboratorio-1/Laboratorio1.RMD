@@ -1,0 +1,333 @@
+---
+title: "Atividade 03 — Laboratório 1"
+output:
+  html_document:
+    theme: flatly
+    code_folding: hide
+lang: pt-BR
+---
+
+```{r configuracao, echo = FALSE, results = "hide"}
+# Não altere este chunk.
+options(scipen = 999)
+
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center"
+)
+```
+
+Baseado no Exercício 2.1 — *Sampling of Populations* (Levy & Lemeshow).
+
+<!--
+ORIENTAÇÕES GERAIS (10,0 pontos)
+- Escreva suas respostas nos chunks indicados. Não apague os enunciados.
+- Mantenha a mesma população durante toda a atividade.
+- Justifique as respostas que pedirem comentário, usando os resultados obtidos.
+- Sempre que mencionar uma estatística no texto, usar r inline para reprodutibilidade
+-->
+
+### População
+
+A tabela a seguir apresenta uma população de oito hospitais. O número total de leitos por hospital deve ser gerado aleatoriamente, conforme as instruções abaixo.
+
+```{r tabela-populacao}
+# ITEM 1 — Construção da população (1,0 ponto)
+
+set.seed(238550) # <<< TROQUE 1234 PELA SUA SEMENTE e não mexa mais nela.
+
+# Gere a população com os hospitais A a H e números inteiros de leitos entre
+# 50 e 1000, sem repetição. Armazene o resultado no objeto `data`.
+data <- data.frame(
+  Hospital = c("A", "B", "C", "D", "E", "F", "G", "H"),
+  Leitos = sample(50:1000, 8)   # sample() sem reposição por padrão => sem repetição
+)
+```
+
+
+
+```{r tabela1-populacao}
+library(knitr)
+kable(
+  data,
+  caption = "Tabela 1",
+  col.names = c("Hospital", "Número de Leitos"),
+  align = "cc"
+)
+```
+
+
+
+```{r populacao}
+# ITEM 2 — Parâmetros populacionais (4 pontos)
+# Calcule:
+# (a) o tamanho da população N;
+# (b) a média populacional mu do número de leitos; e
+# (c) a variância populacional sigma^2.
+# (d) a variância populacional S^2.
+
+# Escreva seu código abaixo.
+
+N      <- nrow(data)                          
+mu     <- mean(data$Leitos)                   
+sigma2 <- sum((data$Leitos - mu)^2) / N       
+S2     <- sum((data$Leitos - mu)^2) / (N - 1) 
+```
+
+
+A média de leitos ($\mu$) é `r round(mu,2)`, $\sigma^2$ é `r round(sigma2,2)` e $S^2$ é `r round(S2,2)`.
+
+Considerando o plano $AAS_s$ com amostra de tamanho $n$, vimos que a média amostral, $\bar{y}$,  é um estimador não viesado para $\mu$ e sua variância amostral teórica é $Var(\bar{y})=(1-f)\frac{S^2}{n}$, em que $f=\frac{n}{N}$ é a fração amostral.
+
+### Amostragem Aleatória Simples Sem Reposição, $n=2$
+
+
+
+
+```{r variancia-teorica-n2}
+# ITEM 3 — variancia teorica da media amostral (2 pontos)
+n <- 2
+f <- n / N                    # fração amostral
+varybarraT_2 <- (1 - f) * S2 / n   # variância teórica da média amostral
+```
+
+
+Para o plano $AAS_s$ con $n=2$, a variância teórica da média amostral é:
+
+$$Var(\bar{y})=(1-f)\frac{S^2}{n}=`r round(varybarraT_2,2)`$$
+
+
+```{r aas-n2-quantidade}
+# ITEM 4 — Número de amostras possíveis (1,0 ponto)
+# Determine quantas amostras distintas de tamanho n = 2 podem ser retiradas
+# desta população por amostragem aleatória simples sem reposição. Armazene n e
+# o número de amostras no código abaixo. Use `choose()`.
+
+# Escreva seu código abaixo.
+
+n <- 2
+amostrasDif <- choose(N, n)   # C(8,2)
+amostrasDif
+```
+
+Temos `r amostrasDif` amostras diferentes de 2 hospitais podem ser sorteadas desta população, sem reposição. A Tabela 2 apresenta todas as amostras possíveis e a média amostral para cada amostra.
+
+
+```{r aas-n2-distribuicao}
+# ITEM 5 — Distribuição da média amostral para n = 2 (6 pontos)
+# Liste todas as combinações possíveis de 2 hospitais. Para cada amostra,
+# calcule a média de leitos e sua probabilidade. Organize o resultado no objeto
+# `distybar` com as colunas dos dois hospitais, `ybar` e `prob`.
+# Dica: use `combinat::combn()`, `apply()` e a população armazenada em `data`.
+
+# Escreva seu código abaixo.
+
+# combn() devolve uma matriz n x C(N,n): cada COLUNA é uma amostra (índices dos
+# hospitais). Trabalhar com os índices facilita puxar Hospital e Leitos juntos.
+comb2 <- combn(N, 2)
+
+distybar <- data.frame(
+  Hospital1 = data$Hospital[comb2[1, ]],
+  Hospital2 = data$Hospital[comb2[2, ]],
+  ybar      = apply(comb2, 2, function(idx) mean(data$Leitos[idx])),
+  prob      = 1 / amostrasDif   # AAS_s: todas as amostras são equiprováveis
+)
+
+# conferência: as probabilidades têm que somar 1
+sum(distybar$prob)
+```
+
+```{r tabela-dist-n2}
+# Sugestao de código para apresentar a tabela com a distribuiçao amostral de y_bar
+# A tabela deve exibir todas as amostras,
+# as médias amostrais e as probabilidades.
+library(DT)
+
+datatable(
+  distybar,
+  caption = "Tabela 2 - Distribuição da média amostral do número de leitos - AAS sem reposição e n=2",
+  colnames = c(
+    "Hospital Amostrado 1",
+    "Hospital Amostrado 2",
+    "Número médio de Leitos",
+    "Probabilidade"
+  ),
+  options = list(
+    pageLength = 10
+  ),
+  rownames = FALSE
+)
+```
+
+
+
+
+
+```{r aas-n2-esperanca-variancia}
+# ITEM 6 — Esperança e variância de ybar para n = 2 (2 pontos)
+# Calcule a esperança e a variância da distribuição da média amostral usando obrigatoriamente
+# as colunas `ybar` e `prob` de `distybar`.
+# mostre no código o cálculo acima pela distribuição construída no item anterior.
+
+# Escreva seu código abaixo.
+
+espybarra <- sum(distybar$ybar * distybar$prob)                     # E(y_bar)
+
+varybarra <- sum((distybar$ybar - espybarra)^2 * distybar$prob)     # Var(y_bar)
+
+```
+
+
+A esperança da média amostral é `r round(espybarra,2)` e a variância da média amostral é `r round(varybarra,2)`.
+
+
+
+### Amostragem Aleatória Simples Sem Reposição, $n=4$
+
+
+
+```{r variancia-teorica-n4}
+# ITEM 7 — variancia teorica da media amostral (2,0 pontos)
+n <- 4
+f <- n / N                         # fração amostral
+varybarraT_4 <- (1 - f) * S2 / n   # variância teórica da média amostral
+```
+
+
+Para o plano $AAS_s$ con $n=4$, a variância teórica da média amostral é:
+
+$$Var(\bar{y})=(1-f)\frac{S^2}{n}=`r round(varybarraT_4,4)`$$
+
+
+
+```{r aas-n4-quantidade}
+# ITEM 8 — Número de amostras possíveis (1 ponto)
+# Determine quantas amostras distintas de tamanho n = 4 podem ser retiradas
+# desta população por amostragem aleatória simples sem reposição. Armazene n e
+# o número de amostras no código abaixo. Use `choose()`.
+
+# Escreva seu código abaixo.
+
+n <- 4
+amostrasDif <- choose(N, n)   # C(8,4)
+amostrasDif
+```
+
+Temos `r amostrasDif` amostras diferentes de 4 hospitais podem ser sorteadas desta população, sem reposição. A Tabela 3 apresenta todas as amostras possíveis e a média amostral para cada amostra.
+
+
+```{r aas-n4-distribuicao}
+# ITEM 9 — Distribuição da média amostral para n = 4 (6,0 pontos)
+# Repita o procedimento do ITEM 5 para amostras de tamanho 4. Crie o objeto
+# `distybar4` contendo os quatro hospitais sorteados, a média amostral `ybar`
+# e a probabilidade `prob` de cada amostra. Calcule também o número de
+# amostras possíveis e armazene-o em `amostrasDif`.
+
+# Escreva seu código abaixo.
+
+comb4 <- combn(N, 4)
+
+distybar4 <- data.frame(
+  Hospital1 = data$Hospital[comb4[1, ]],
+  Hospital2 = data$Hospital[comb4[2, ]],
+  Hospital3 = data$Hospital[comb4[3, ]],
+  Hospital4 = data$Hospital[comb4[4, ]],
+  ybar      = apply(comb4, 2, function(idx) mean(data$Leitos[idx])),
+  prob      = 1 / amostrasDif
+)
+
+sum(distybar4$prob)
+```
+
+```{r tabela-dist-n4}
+# Sugestao de código para apresentar a tabela com a distribuiçao amostral de y_bar
+# A tabela deve exibir todas as amostras,
+# as médias amostrais e as probabilidades.
+datatable(
+  distybar4,
+  caption = "Tabela 3 - Distribuição da média amostral do número de leitos - AAS sem reposição e n=4",
+  colnames = c(
+    "Hospital Amostrado 1",
+    "Hospital Amostrado 2",
+    "Hospital Amostrado 3",
+    "Hospital Amostrado 4",
+    "Número médio de Leitos",
+    "Probabilidade"
+  ),
+  options = list(
+    pageLength = 10
+  ),
+  rownames = FALSE
+)
+
+```
+
+```{r aas-n4-esperanca-variancia}
+# ITEM 10 — Esperança, variância e comparação (2,0 ponto)
+# Calcule a esperança e a variância da distribuição da média amostral para
+# n = 4 a partir de `distybar4`. Em seguida, compare esses resultados com os
+# resultados obtidos para n = 2.
+
+# Escreva seu código abaixo.
+
+espybarra4 <- sum(distybar4$ybar * distybar4$prob)
+
+varybarra4 <- sum((distybar4$ybar - espybarra4)^2 * distybar4$prob)
+
+# comparação entre os dois planos
+comparacao <- data.frame(
+  n            = c(2, 4),
+  E_ybar       = c(espybarra, espybarra4),
+  Var_empirica = c(varybarra, varybarra4),
+  Var_teorica  = c(varybarraT_2, varybarraT_4),
+  n_amostras   = c(choose(N, 2), choose(N, 4))
+)
+comparacao
+
+# razão entre as variâncias
+razao <- varybarra / varybarra4
+razao
+```
+
+
+A esperança da média amostral é `r round(espybarra4,2)` e a variância da média amostral é `r round(varybarra4,2)`.
+
+
+```{r histograma-comparacao}
+df_hist <- data.frame(
+  ybar = c(distybar$ybar, distybar4$ybar),
+  n = factor(c(rep("n = 2", dim(distybar)[1]), rep("n = 4", dim(distybar4)[1])))
+)
+
+library(ggplot2)
+
+ggplot(df_hist, aes(x = ybar, y = after_stat(density), fill = n)) +
+  geom_histogram(bins = 30, color = "white", alpha = 0.7, position = "identity") +
+  facet_wrap(~ n, ncol = 2, scales = "fixed") +
+  scale_fill_manual(values = c("n = 2" = "steelblue", "n = 4" = "darkorange")) +
+  labs(title = "Distribuição da Média Amostral",
+       x = "ybar", y = "Densidade", fill = "Tamanho") +
+  theme_minimal()
+```
+
+<!-- ITEM 11 (2 pontos) -->
+<!-- Usandos todas as informações acima, compare o comportamento da media amostral nmos dois planos amostrais. Discuta -->
+
+### Item 11 — Comparação entre os dois planos amostrais
+
+Nos dois planos a esperança da média amostral é a mesma: `r round(espybarra,2)` para $n=2$ e `r round(espybarra4,2)` para $n=4$, ambas iguais à média populacional $\mu = `r round(mu,2)`$. Ou seja, o viés não depende do tamanho da amostra — $\bar{y}$ é não viesado para $\mu$ em qualquer $n$ sob $AAS_s$. Aumentar $n$ não corrige nem piora a mira do estimador; ela já está no lugar certo.
+
+O que muda é a dispersão. A variância cai de `r round(varybarra,2)` (com $n=2$) para `r round(varybarra4,2)` (com $n=4$), uma redução de aproximadamente `r round(100*(1 - varybarra4/varybarra),1)`%. Em ambos os casos o valor obtido pela distribuição exata coincide com a fórmula teórica $(1-f)\frac{S^2}{n}$, o que confirma que a construção das tabelas está correta.
+
+Vale notar de onde vem essa redução. Ela é maior do que a simples divisão por $n$ que apareceria na amostragem com reposição, porque dois fatores atuam juntos:
+
+- o termo $S^2/n$, que cai pela metade ao dobrar $n$;
+- a correção para população finita $(1-f)$, que passa de $1 - `r round(2/N,3)` = `r round(1 - 2/N,3)`$ para $1 - `r round(4/N,3)` = `r round(1 - 4/N,3)`$.
+
+Com $N=`r N`$, a fração amostral é grande e o fator $(1-f)$ pesa bastante. No limite em que $n = N$ teríamos $f=1$ e variância zero, o que faz sentido: censo não tem erro amostral. Essa é justamente a vantagem do plano sem reposição sobre o com reposição em populações pequenas — cada unidade nova sorteada traz informação que ainda não estava na amostra.
+
+O número de amostras possíveis também cresce: são `r choose(N,2)` amostras para $n=2$ contra `r choose(N,4)` para $n=4$. Isso aparece no histograma: com $n=4$ as médias amostrais se concentram numa faixa mais estreita em torno de $\mu$ e a distribuição fica mais simétrica e com aparência mais próxima da normal, enquanto com $n=2$ as médias se espalham por quase todo o intervalo entre o menor e o maior valor da população, já que uma amostra de dois hospitais pode facilmente pegar os dois extremos.
+
+Na prática, a leitura é esta: com $n=4$ uma amostra sorteada ao acaso tem chance muito maior de produzir uma estimativa próxima do verdadeiro número médio de leitos do que com $n=2$, ainda que os dois planos acertem "em média".

@@ -1,0 +1,778 @@
+\documentclass[a4paper, 11pt]{extarticle}
+\usepackage[top=3cm, bottom=2cm, left=3cm, right=2cm]{geometry}
+\usepackage[portuguese]{babel}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsfonts}
+\usepackage{dsfont}
+\usepackage{listings}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{setspace}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{indentfirst}
+\usepackage{xcolor}
+\usepackage{caption}
+\captionsetup[table]{skip=10pt}
+\usepackage{float}
+\usepackage{csquotes}
+\usepackage{hyperref}
+\hypersetup{hidelinks}
+
+% cada secao comeca em pagina nova
+\usepackage{etoolbox}
+\pretocmd{\section}{\clearpage}{}{}
+
+%%%%%%%%%%%%%%%%%%%%%% ESTILO DOS BLOCOS DE CODIGO %%%%%%%%%%%%%%%%%%%%%%
+\definecolor{codecinza}{gray}{0.45}
+\definecolor{codeazul}{RGB}{27,58,92}
+\definecolor{codelaranja}{RGB}{160,62,20}
+\definecolor{codefundo}{gray}{0.97}
+
+\lstset{
+    language=R,
+    basicstyle=\ttfamily\scriptsize,
+    keywordstyle=\color{codeazul},
+    commentstyle=\color{codecinza},
+    stringstyle=\color{codelaranja},
+    backgroundcolor=\color{codefundo},
+    numbers=left,
+    numberstyle=\tiny\color{codecinza},
+    numbersep=7pt,
+    frame=single,
+    rulecolor=\color{codecinza!40},
+    breaklines=true,
+    breakatwhitespace=true,
+    showstringspaces=false,
+    captionpos=b,
+    xleftmargin=2em,
+    framexleftmargin=2em,
+    aboveskip=1.2em,
+    belowskip=1.2em,
+    columns=fullflexible
+}
+
+\newcommand{\yb}{\bar{y}}
+
+\begin{document}
+
+\onehalfspacing
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% CAPA %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+
+\begin{center}
+    \thispagestyle{empty}
+    \vspace*{-1.5cm}
+    \hspace*{-0.1cm}
+    {\rule[-1ex]{16cm}{0.01cm}}
+    \vspace{0.4cm}
+    \begin{center}
+    \hspace{-1cm}
+    \begin{minipage}[s]{2cm}
+    \includegraphics[width=1.7cm]{logounicamp.pdf}
+    \end{minipage}
+    \begin{minipage}[s]{11cm}
+    \begin{center}
+        {\LARGE Universidade Estadual de Campinas}\\
+        \vspace{0.15cm}
+        \large{Instituto de Matemática, Estatística e Computação Científica}\\
+        \vspace{0.1cm}
+        {Departamento de Estatística}\\
+    \end{center}
+    \end{minipage}
+    \begin{minipage}[s]{1cm}
+    \includegraphics[width=2.0cm]{logoimecc.pdf}
+    \end{minipage}
+    \end{center}
+    \vspace{1.2cm}
+    \Large{\textbf{ME524 - Computação Aplicada à Estatística}}\\[0.4cm]
+    \large{\textbf{Modelo de Poisson inflado em zero para consultas médicas: estimação por otimização numérica, algoritmo EM e Gibbs sampler}}\\
+    \vspace{1.8cm}
+    \Large{\textbf{Autores:}}\\[0.2cm]
+    {\large{Felipe Basilio da Silva -- RA238550}}\\
+    {\large{Luiz Eduardo Costa Martins -- RA284715}}\\
+    {\large{João Eduardo Pastori Garcia -- RA277172}}\\
+
+    \vfill
+
+    {\large{Campinas}}\\
+    {\large{2026}}
+    \vspace{0.4cm}
+    \end{center}
+    \hspace*{-0.1cm}
+    {\rule[-1ex]{16cm}{0.01cm}}
+    \newpage
+
+    \tableofcontents
+    \newpage
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\section{Introdução}
+
+Dados de contagem com mais zeros do que a distribuição de Poisson prevê são comuns em seguros e planos de saúde. No número de consultas médicas de um ano, um cliente pode ter zero consultas porque não precisou ir ao médico naquele ano, ou porque não usa o plano em nenhuma circunstância. O primeiro caso gera zeros amostrais, que a Poisson acomoda; o segundo gera zeros estruturais, que ela não acomoda. O modelo de Poisson inflado em zero (ZIP), proposto por Lambert (1992), trata as duas origens como uma mistura: com probabilidade $p$ o cliente é um zero estrutural, e com probabilidade $1-p$ o número de consultas segue uma Poisson de taxa $\lambda$.
+
+Neste laboratório ajustamos o ZIP ao número anual de consultas de 1.200 clientes simulados de um plano de saúde, divididos em três perfis de risco, e estimamos $p$ e $\lambda$ em cada perfil por três caminhos: maximização numérica da verossimilhança, algoritmo EM e inferência bayesiana com Gibbs sampler. Comparamos os métodos quanto às estimativas, ao custo computacional e ao que acontece quando são mal conduzidos. Por fim, usamos as estimativas para calcular quanto o plano deve cobrar por ano de cada perfil.
+
+\section{Objetivos}
+
+O objetivo principal é estimar os parâmetros do modelo ZIP para cada perfil de risco por três métodos e usar as estimativas para definir o valor anual cobrado pelo plano.
+
+Em suma, este trabalho procura:
+
+\begin{itemize}
+    \item Obter os estimadores de máxima verossimilhança (EMV) de $p$ e $\lambda$ com a função \texttt{optim()}, verificando se diferentes pontos iniciais levam ao mesmo resultado.
+    \item Derivar as equações de score e a Hessiana da log-verossimilhança, avaliar quando o método de Newton-Raphson funciona e implementá-lo.
+    \item Derivar e implementar o algoritmo EM a partir da representação do ZIP com variável latente.
+    \item Derivar as distribuições condicionais completas, implementar um Gibbs sampler com aumento de dados e diagnosticar a convergência das cadeias.
+    \item Calcular o valor anual a cobrar de cada perfil com as estimativas de cada método e discutir o efeito de estimativas mal convergidas sobre as finanças do plano.
+\end{itemize}
+
+\section{O conjunto de dados}
+
+O arquivo \texttt{visitas\_medicas.csv} tem 1.200 linhas e três colunas: \texttt{id}, \texttt{perfil} e \texttt{visitas}, o número de consultas do cliente no ano. Cada perfil (\texttt{baixo}, \texttt{medio} e \texttt{alto}) tem 400 clientes, o par (\texttt{id}, \texttt{perfil}) não se repete e não há valores ausentes. A Tabela~\ref{tab:dados} resume cada perfil.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{lcccccccc}
+    \toprule
+    \textbf{Perfil} & \textbf{$n$} & \textbf{Zeros} & \textbf{\% zeros} & \makecell{\textbf{\% zeros}\\\textbf{Poisson}} & \textbf{Soma} & \textbf{Média} & \textbf{Variância} & \textbf{Máximo} \\
+    \midrule
+    Baixo & 400 & 258 & 64,5 & 48,0 &   294 & 0,7350 & 1,4534 &  6 \\
+    Médio & 400 & 127 & 31,8 & 11,5 &   865 & 2,1625 & 3,8958 &  9 \\
+    Alto  & 400 &  35 &  8,8 &  1,0 & 1.826 & 4,5650 & 6,2664 & 13 \\
+    \bottomrule
+    \end{tabular}
+    \caption{Resumo por perfil. A coluna \% zeros Poisson é $100\,e^{-\yb}$, a proporção de zeros de uma Poisson com a mesma média.}
+    \label{tab:dados}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/fig_dados.png}
+\caption{Frequência relativa do número de consultas por perfil e probabilidades de uma Poisson com a mesma média.}
+\label{fig:dados}
+\end{figure}
+
+Nos três perfis a proporção de zeros supera a de uma Poisson com a mesma média: 64,5\% contra 48,0\% no perfil baixo, 31,8\% contra 11,5\% no médio e 8,8\% contra 1,0\% no alto. A variância também passa da média nos três casos, com razões de 1,98, 1,80 e 1,37, enquanto a Poisson exige razão 1. As duas características são previstas pelo ZIP: com zeros estruturais, $\text{Var}[Y] = \text{E}[Y](1 + p\lambda)$, que é maior que $\text{E}[Y]$ sempre que $p > 0$ (Seção~\ref{sec:esperanca}).
+
+A Figura~\ref{fig:dados} mostra o mesmo padrão nos três perfis, mais forte no baixo e no médio: além do excesso de zeros, as frequências observadas ficam abaixo da Poisson nas contagens pequenas e acima dela nas grandes. É o padrão de uma mistura em que os clientes que usam o plano consultam mais do que a média geral sugere.
+
+\section{O modelo ZIP}
+
+\subsection{Formulação e verossimilhança}
+
+Seja $Y_i$ o número de consultas do cliente $i$. O modelo ZIP assume
+\begin{equation}
+    P(Y_i = 0) = p + (1-p)e^{-\lambda}, \qquad
+    P(Y_i = k) = (1-p)\frac{e^{-\lambda}\lambda^k}{k!}, \quad k = 1, 2, \dots,
+    \label{eq:zip}
+\end{equation}
+\noindent com $p \in (0,1)$ e $\lambda > 0$. Na representação com variável latente, $Z_i \sim \text{Bernoulli}(p)$; se $Z_i = 1$ o cliente é um zero estrutural e $Y_i = 0$, e se $Z_i = 0$ temos $Y_i \sim \text{Poisson}(\lambda)$.
+
+Para uma amostra $y_1, \dots, y_n$, sejam $n_0$ o número de zeros, $m = n - n_0$ o número de clientes com ao menos uma consulta, $s = \sum_i y_i$ e $\pi_0 = p + (1-p)e^{-\lambda}$. Cada zero contribui com $\log \pi_0$ e cada cliente com $y_i > 0$ contribui com $\log(1-p) - \lambda + y_i \log \lambda - \log y_i!$. Como os zeros não alteram a soma, $\sum_{i:\,y_i>0} y_i = s$, e a log-verossimilhança é
+\begin{equation}
+    \ell(p, \lambda) = n_0 \log \pi_0 + m\left[\log(1-p) - \lambda\right] + s \log \lambda - \sum_{i=1}^n \log y_i!.
+    \label{eq:loglik}
+\end{equation}
+
+Os dados entram em \eqref{eq:loglik} somente por $(n, n_0, s)$, que são estatísticas suficientes; o último termo não depende dos parâmetros. Cada perfil se reduz, portanto, a três números, e todas as funções do código (verossimilhança, score, Hessiana, EM e Gibbs) recebem apenas esses números, sem percorrer os dados a cada avaliação.
+
+\begin{lstlisting}[caption={Estatísticas suficientes e log-verossimilhança.}]
+est <- t(sapply(y, function(v) c(n = length(v), n0 = sum(v == 0), s = sum(v),
+                                 cte = sum(lfactorial(v)))))
+
+loglik <- function(p, lam, e) {
+  e[["n0"]] * log(p + (1 - p) * exp(-lam)) +
+    (e[["n"]] - e[["n0"]]) * (log(1 - p) - lam) + e[["s"]] * log(lam) - e[["cte"]]
+}
+\end{lstlisting}
+
+A função \texttt{loglik()} é vetorizada em \texttt{p} e \texttt{lam}, o que permite avaliá-la numa grade inteira com \texttt{outer()} para os gráficos da Seção~\ref{sec:newton}. Todos os resultados deste relatório vêm do script \texttt{lab2\_zip.R}, com semente 238550.
+
+\section{Otimização numérica}
+
+\subsection{Estimação via \texorpdfstring{\texttt{optim()}}{optim()} (Parte 1.1)}
+\label{sec:optim}
+
+Como $p \in (0,1)$ e $\lambda > 0$, a otimização é feita em $a = \log[p/(1-p)]$ e $b = \log \lambda$, que variam na reta toda. No final, $p = 1/(1+e^{-a})$ e $\lambda = e^{b}$ voltam à escala original. A função passada ao \texttt{optim()} é $-\ell$, já que ele minimiza. Usamos o método quase-Newton BFGS (Nocedal e Wright 2006) com tolerância relativa de $10^{-12}$ e nove pontos iniciais, que combinam $p_0 \in \{0{,}018;\ 0{,}5;\ 0{,}982\}$ (isto é, $a_0 \in \{-4, 0, 4\}$) com $\lambda_0 \in \{0{,}2;\ 2;\ 20\}$.
+
+\begin{lstlisting}[caption={Estimação por \texttt{optim()} a partir de nove pontos iniciais.}]
+nll <- function(par, e) -loglik(plogis(par[1]), exp(par[2]), e)
+
+inicios <- expand.grid(a = c(-4, 0, 4), b = log(c(0.2, 2, 20)))
+
+roda_optim <- function(e) {
+  r <- apply(inicios, 1, function(st) {
+    f <- optim(st, nll, e = e, method = "BFGS", control = list(reltol = 1e-12))
+    c(p = plogis(f$par[[1]]), lam = exp(f$par[[2]]), loglik = -f$value,
+      conv = f$convergence, iter = f$counts[[2]])
+  })
+  data.frame(p_ini = plogis(inicios$a), lam_ini = exp(inicios$b), t(r))
+}
+\end{lstlisting}
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{cc|cc|cc|cc}
+    \toprule
+    & & \multicolumn{2}{c|}{\textbf{Baixo}} & \multicolumn{2}{c|}{\textbf{Médio}} & \multicolumn{2}{c}{\textbf{Alto}} \\
+    \textbf{$p_0$} & \textbf{$\lambda_0$} & \textbf{$\hat p$} & \textbf{$\hat\lambda$} & \textbf{$\hat p$} & \textbf{$\hat\lambda$} & \textbf{$\hat p$} & \textbf{$\hat\lambda$} \\
+    \midrule
+    0,018 & 0,2 & 0,5644 & 1,6874 & 0,2822 & 3,0127 & 0,0811 & 4,9679 \\
+    0,500 & 0,2 & 0,5644 & 1,6874 & 0,2822 & 3,0127 & 0,0811 & 4,9679 \\
+    0,982 & 0,2 & 0,0000 & 0,7350 & 0,0000 & 2,1625 & 0,0000 & 4,5650 \\
+    0,018 & 2   & 0,5644 & 1,6874 & 0,2822 & 3,0127 & 0,0811 & 4,9679 \\
+    0,500 & 2   & 0,5644 & 1,6874 & 0,2822 & 3,0127 & 0,0811 & 4,9679 \\
+    0,982 & 2   & 0,5644 & 1,6874 & 0,0000 & 2,1625 & 0,0000 & 4,5650 \\
+    0,018 & 20  & 0,5644 & 1,6874 & 0,2822 & 3,0127 & 0,0811 & 4,9679 \\
+    0,500 & 20  & 0,5644 & 1,6874 & 0,2822 & 3,0127 & 0,0000 & 4,5650 \\
+    0,982 & 20  & 0,0000 & 0,7350 & 0,0000 & 2,1625 & 0,0000 & 4,5650 \\
+    \bottomrule
+    \end{tabular}
+    \caption{Estimativas do \texttt{optim()} (BFGS) para cada ponto inicial. Todas as 27 execuções devolveram código de convergência 0.}
+    \label{tab:optim}
+\end{table}
+
+Os pontos iniciais não levam todos ao mesmo resultado. Em 18 das 27 execuções o \texttt{optim()} chegou ao EMV, com diferença de no máximo $9 \times 10^{-7}$ para a solução de referência da Seção~\ref{sec:score}. Nas outras nove ele parou com $p$ abaixo de $10^{-10}$ e $\lambda$ igual à média amostral, que é o EMV de uma Poisson sem inflação, e mesmo assim devolveu código de convergência 0. A log-verossimilhança nesses pontos fica abaixo do máximo em 67,6 (baixo), 93,1 (médio) e 51,0 (alto). Oito das nove falhas partem de $p_0 = 0{,}982$.
+
+A causa é a reparametrização. Pela regra da cadeia, $\partial \ell / \partial a = p(1-p)\, \partial \ell / \partial p$, e o fator $p(1-p)$ vai a zero quando $a \to -\infty$. Partindo de $p_0$ perto de 1, onde o gradiente é grande, o primeiro passo do BFGS leva $a$ para um valor muito negativo. Ali a derivada em $a$ é praticamente nula, a busca só consegue melhorar na direção de $\lambda$, chega a $\lambda = \yb$ e a variação relativa de $-\ell$ cai abaixo da tolerância. O ponto não é um máximo: em $p = 0$ e $\lambda = \yb$, a derivada na escala original vale $\partial \ell / \partial p = n_0(e^{\yb} - 1) - m$, que dá 138, 704 e 2.962 nos três perfis. Aumentar $p$ aumentaria a verossimilhança, mas a escala logística esconde isso do otimizador.
+
+Duas verificações evitam o problema. A primeira é a sugerida no enunciado: rodar vários pontos iniciais e ficar com o de maior log-verossimilhança. A segunda é conferir o score na escala original no ponto final, onde ele não é atenuado por $p(1-p)$. Escolhendo, em cada perfil, a execução de maior log-verossimilhança, as estimativas do \texttt{optim()} diferem da referência em menos de $1{,}1 \times 10^{-7}$.
+
+\subsection{Equações de score (Questão 1)}
+\label{sec:score}
+
+Derivando \eqref{eq:loglik}, com $q = e^{-\lambda}$ e usando $\partial \pi_0/\partial p = 1 - q$ e $\partial \pi_0/\partial \lambda = -(1-p)q$,
+\begin{align}
+    \frac{\partial \ell}{\partial p} &= \frac{n_0 (1 - q)}{\pi_0} - \frac{m}{1-p} = 0, \label{eq:scorep}\\[0.2cm]
+    \frac{\partial \ell}{\partial \lambda} &= -\frac{n_0 (1-p) q}{\pi_0} - m + \frac{s}{\lambda} = 0. \label{eq:scorel}
+\end{align}
+
+As duas equações podem ser resolvidas quase em forma fechada. Como $1 - \pi_0 = (1-p)(1-q)$, a Equação~\eqref{eq:scorep} equivale a $n_0(1-\pi_0) = m\,\pi_0$, ou seja,
+\begin{equation}
+    \hat\pi_0 = \frac{n_0}{n}:
+    \label{eq:pizero}
+\end{equation}
+\noindent no EMV, a probabilidade ajustada de zero é igual à proporção observada de zeros. Substituindo $\pi_0 = n_0/n$ e $1 - p = m/[n(1-q)]$ em \eqref{eq:scorel}, ela se reduz a $-m/(1-q) + s/\lambda = 0$, isto é,
+\begin{equation}
+    \frac{\hat\lambda}{1 - e^{-\hat\lambda}} = \frac{s}{m}, \qquad
+    \hat p = 1 - \frac{m}{n\,(1 - e^{-\hat\lambda})}.
+    \label{eq:emvexato}
+\end{equation}
+
+A primeira equação é a do EMV de uma Poisson truncada no zero: $\hat\lambda$ depende apenas dos clientes com alguma consulta, por meio da média $s/m$ deles. Como $\lambda/(1 - e^{-\lambda})$ cresce de 1 a $\infty$, há solução única sempre que $s/m > 1$. Resolvendo-a com \texttt{uniroot()} obtemos a solução de referência usada para conferir os três métodos (Tabela~\ref{tab:emv}).
+
+\begin{lstlisting}[caption={Solução de referência a partir das equações de score.}]
+emv_exato <- function(e) {
+  m <- e[["n"]] - e[["n0"]]
+  lam <- uniroot(function(l) l / (1 - exp(-l)) - e[["s"]] / m,
+                 c(1e-6, 50), tol = 1e-14)$root
+  c(p = 1 - m / (e[["n"]] * (1 - exp(-lam))), lam = lam)
+}
+\end{lstlisting}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lccccc}
+    \toprule
+    \textbf{Perfil} & \textbf{$s/m$} & \textbf{$\hat p$} & \textbf{$\hat\lambda$} & \textbf{$\ell(\hat p, \hat\lambda)$} & \textbf{$(1-\hat p)\hat\lambda$} \\
+    \midrule
+    Baixo & 2,0704 & 0,56442 & 1,68739 & $-457{,}877$ & 0,7350 \\
+    Médio & 3,1685 & 0,28222 & 3,01275 & $-743{,}091$ & 2,1625 \\
+    Alto  & 5,0027 & 0,08111 & 4,96793 & $-908{,}783$ & 4,5650 \\
+    \bottomrule
+    \end{tabular}
+    \caption{EMV de referência, obtidos pela Equação~\eqref{eq:emvexato}.}
+    \label{tab:emv}
+\end{table}
+
+A última coluna mostra outra consequência das equações de score. Multiplicando as expressões de \eqref{eq:emvexato}, $(1-\hat p)\hat\lambda = \hat\lambda\, m / [n(1-e^{-\hat\lambda})] = s/n = \yb$: a média ajustada pelo ZIP é exatamente a média amostral. Esse resultado é usado na Questão 11 (Seção~\ref{sec:mal}).
+
+\subsection{Hessiana e Newton-Raphson (Questão 2)}
+\label{sec:newton}
+
+Derivando \eqref{eq:scorep} e \eqref{eq:scorel} mais uma vez, e usando $\pi_0 + (1-p)(1-q) = 1$ para simplificar a derivada cruzada,
+\begin{align}
+    \frac{\partial^2 \ell}{\partial p^2} &= -\frac{n_0 (1-q)^2}{\pi_0^2} - \frac{m}{(1-p)^2}, \nonumber\\[0.2cm]
+    \frac{\partial^2 \ell}{\partial p\, \partial \lambda} &= \frac{n_0\, q}{\pi_0^2}, \label{eq:hessiana}\\[0.2cm]
+    \frac{\partial^2 \ell}{\partial \lambda^2} &= \frac{n_0\, p(1-p)\, q}{\pi_0^2} - \frac{s}{\lambda^2}. \nonumber
+\end{align}
+\noindent As expressões foram conferidas contra diferenças finitas do score, com diferença absoluta inferior a $3 \times 10^{-6}$.
+
+O Newton-Raphson itera $\theta^{(t+1)} = \theta^{(t)} - H^{-1}U$, com $U$ o vetor de score e $H$ a Hessiana, e converge quadraticamente quando parte perto de um máximo em que $H$ é negativa definida (Nocedal e Wright 2006). Três propriedades de $H$ importam aqui.
+
+A primeira é que $\partial^2 \ell / \partial p^2 < 0$ em todo o espaço paramétrico. Logo $H$ é negativa definida se e só se $\det H > 0$, o que dá um teste simples para varrer uma grade.
+
+A segunda é que $\partial^2 \ell / \partial \lambda^2$ tem uma parcela positiva, $n_0 p(1-p)q/\pi_0^2$, que vem da mistura. Onde ela domina, a log-verossimilhança deixa de ser côncava. Na grade $p \in [0{,}005;\ 0{,}995]$, $\lambda \in [0{,}05;\ 10]$, a Hessiana não é negativa definida em 12,1\% dos pontos no perfil baixo, 0,7\% no médio e em nenhum ponto no alto. A região fica em $p$ pequeno (abaixo de 0,32 no perfil baixo) e $\lambda$ entre 0,7 e 9 (área cinza da Figura~\ref{fig:newton}), e cresce com o número de zeros. Nela a direção de Newton pode não ser de subida.
+
+A terceira é que, no EMV, os autovalores de $H$ são negativos: $(-63{,}1;\ -1.172{,}3)$ no perfil baixo, $(-80{,}3;\ -1.671{,}3)$ no médio e $(-71{,}4;\ -4.940{,}5)$ no alto. Perto do máximo a função é côncava e o método converge quadraticamente. Os erros padrão assintóticos, $\sqrt{\text{diag}(-H^{-1})}$, são 0,032, 0,025 e 0,014 para $\hat p$ e 0,125, 0,111 e 0,118 para $\hat\lambda$.
+
+Longe do máximo há outro problema, que independe da concavidade: nada no passo de Newton mantém $p$ em $(0,1)$ e $\lambda$ positivo. Uma iteração pode cair fora do espaço paramétrico, onde $\ell$ não está definida.
+
+O método é, portanto, viável com um ponto inicial próximo do EMV. O estimador de momentos fornece esse ponto sem custo. De $\text{E}[Y] = (1-p)\lambda$ e $\text{Var}[Y] = \text{E}[Y](1 + p\lambda)$ (Seção~\ref{sec:esperanca}) vem $p\lambda = \lambda - \text{E}[Y]$, e então
+\begin{equation}
+    \lambda_0 = \frac{s^2_y}{\yb} + \yb - 1, \qquad p_0 = 1 - \frac{\yb}{\lambda_0},
+    \label{eq:momentos}
+\end{equation}
+\noindent com $s^2_y$ a variância amostral. Os valores são $(0{,}571;\ 1{,}712)$ no perfil baixo, $(0{,}270;\ 2{,}964)$ no médio e $(0{,}075;\ 4{,}938)$ no alto.
+
+\begin{lstlisting}[caption={Score, Hessiana e Newton-Raphson.}]
+score <- function(p, lam, e) {
+  m <- e[["n"]] - e[["n0"]]
+  q <- exp(-lam)
+  pi0 <- p + (1 - p) * q
+  c(e[["n0"]] * (1 - q) / pi0 - m / (1 - p),
+    -e[["n0"]] * (1 - p) * q / pi0 - m + e[["s"]] / lam)
+}
+
+hess_comp <- function(p, lam, e) {
+  m <- e[["n"]] - e[["n0"]]
+  q <- exp(-lam)
+  pi0 <- p + (1 - p) * q
+  list(pp = -e[["n0"]] * (1 - q)^2 / pi0^2 - m / (1 - p)^2,
+       pl = e[["n0"]] * q / pi0^2,
+       ll = e[["n0"]] * p * (1 - p) * q / pi0^2 - e[["s"]] / lam^2)
+}
+
+hessiana <- function(p, lam, e) with(hess_comp(p, lam, e), matrix(c(pp, pl, pl, ll), 2))
+
+newton <- function(e, p, lam, iter = 10) {
+  traj <- matrix(NA, iter + 1, 4, dimnames = list(0:iter, c("p", "lam", "loglik", "norma_score")))
+  for (k in 0:iter) {
+    if (k > 0) {
+      th <- c(p, lam) - solve(hessiana(p, lam, e), score(p, lam, e))
+      p <- th[1]
+      lam <- th[2]
+    }
+    # passo que sai do espaco parametrico encerra o metodo
+    if (!(p > 0 && p < 1 && lam > 0)) {
+      traj[k + 1, 1:2] <- c(p, lam)
+      break
+    }
+    traj[k + 1, ] <- c(p, lam, loglik(p, lam, e), sqrt(sum(score(p, lam, e)^2)))
+  }
+  traj
+}
+\end{lstlisting}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{cccc}
+    \toprule
+    \textbf{Iteração} & \textbf{Baixo} & \textbf{Médio} & \textbf{Alto} \\
+    \midrule
+    0 & $4{,}78$                & $1{,}71 \times 10^{1}$  & $2{,}85 \times 10^{1}$ \\
+    1 & $1{,}21 \times 10^{-1}$ & $1{,}06 \times 10^{-1}$ & $1{,}49$ \\
+    2 & $1{,}29 \times 10^{-5}$ & $8{,}40 \times 10^{-6}$ & $4{,}58 \times 10^{-3}$ \\
+    3 & $5{,}68 \times 10^{-13}$ & $1{,}27 \times 10^{-13}$ & $4{,}36 \times 10^{-8}$ \\
+    4 & $2{,}84 \times 10^{-14}$ & $5{,}68 \times 10^{-14}$ & $8{,}04 \times 10^{-14}$ \\
+    \bottomrule
+    \end{tabular}
+    \caption{Norma do vetor de score nas primeiras iterações do Newton-Raphson, a partir do ponto de momentos.}
+    \label{tab:newton}
+\end{table}
+
+A partir do ponto de momentos, o número de casas corretas aproximadamente dobra a cada iteração, como esperado da convergência quadrática, e na quarta iteração o score já está no nível do erro de arredondamento. Depois das 10 iterações pedidas, as estimativas coincidem com a referência até $3 \times 10^{-15}$ e com o \texttt{optim()} até $1{,}1 \times 10^{-7}$; a diferença para o \texttt{optim()} vem da tolerância dele.
+
+Para medir a dependência do ponto inicial, rodamos as 10 iterações a partir de 760 pontos de uma grade ($p$ de 0,05 a 0,95 e $\lambda$ de 0,25 a 10). O método chegou ao EMV a partir de 25,9\% dos pontos no perfil baixo, 53,4\% no médio e 27,2\% no alto (pontos azuis da Figura~\ref{fig:newton}). No perfil alto a log-verossimilhança é côncava em toda a grade e mesmo assim 73\% dos inícios falham, todos por um passo que sai do espaço paramétrico. Partindo de $(p_0, \lambda_0) = (0{,}9;\ 8)$, por exemplo, o primeiro passo leva a $\lambda = -14{,}96$ no perfil baixo e a $\lambda = -4{,}20$ no médio; no alto, o quarto passo leva a $p = -0{,}050$.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/fig_newton.png}
+\caption{Curvas de nível da log-verossimilhança, região em que a Hessiana não é negativa definida e pontos iniciais a partir dos quais o Newton-Raphson chega ao EMV em 10 iterações.}
+\label{fig:newton}
+\end{figure}
+
+Em resumo, o Newton-Raphson é a opção mais rápida quando parte do ponto de momentos, mas falha na maior parte do espaço paramétrico sem salvaguardas. Para uso geral, ele precisaria iterar em $(a, b)$ ou reduzir o passo sempre que este saísse do espaço paramétrico ou diminuísse a verossimilhança.
+
+\section{Algoritmo EM}
+
+\subsection{Derivação dos passos E e M (Questão 3)}
+\label{sec:emderiv}
+
+Com os dados completos $(y_i, z_i)$, a log-verossimilhança é
+\begin{equation}
+    \ell_c(p, \lambda \mid \mathbf{y}, \mathbf{z}) = \sum_{i=1}^n \left[ z_i \log p + (1-z_i)\log(1-p) \right] + \sum_{i=1}^n (1-z_i)\left[-\lambda + y_i \log \lambda\right],
+    \label{eq:lc}
+\end{equation}
+\noindent omitindo $\log y_i!$, que não depende dos parâmetros. Ela é linear em $z_i$.
+
+No passo E, calculamos $Q(p, \lambda \mid p^{(t)}, \lambda^{(t)}) = \text{E}[\ell_c \mid \mathbf{y}, p^{(t)}, \lambda^{(t)}]$. Pela linearidade, basta trocar $z_i$ por $w_i = \text{E}[Z_i \mid y_i, p^{(t)}, \lambda^{(t)}] = P(Z_i = 1 \mid y_i)$. Pela regra de Bayes,
+\begin{equation}
+    w_i =
+    \begin{cases}
+        0, & y_i > 0,\\[0.2cm]
+        \dfrac{p^{(t)}}{p^{(t)} + (1-p^{(t)})\, e^{-\lambda^{(t)}}}, & y_i = 0.
+    \end{cases}
+    \label{eq:pesos}
+\end{equation}
+\noindent Um cliente com alguma consulta não pode ser zero estrutural, já que $Z_i = 1$ implica $Y_i = 0$. Para um zero, o numerador é a probabilidade de ele ser estrutural e o denominador é a probabilidade total de zero, $\pi_0$. Todos os zeros recebem o mesmo peso, que chamamos de $w_0^{(t)}$.
+
+No passo M, maximizamos $Q$, que se separa em uma parte que só depende de $p$ e outra que só depende de $\lambda$:
+\begin{align*}
+    \frac{\partial Q}{\partial p} &= \frac{\sum_i w_i}{p} - \frac{n - \sum_i w_i}{1-p} = 0
+    &&\Longrightarrow\quad p^{(t+1)} = \frac{1}{n}\sum_{i=1}^n w_i = \frac{n_0\, w_0^{(t)}}{n},\\
+    \frac{\partial Q}{\partial \lambda} &= \sum_i (1-w_i)\left(-1 + \frac{y_i}{\lambda}\right) = 0
+    &&\Longrightarrow\quad \lambda^{(t+1)} = \frac{\sum_i (1-w_i)\, y_i}{\sum_i (1-w_i)} = \frac{s}{n - n_0\, w_0^{(t)}}.
+\end{align*}
+\noindent A última igualdade usa $w_i y_i = 0$ para todo $i$. As segundas derivadas, $-\sum w_i/p^2 - (n-\sum w_i)/(1-p)^2$ e $-\sum (1-w_i) y_i / \lambda^2$, são negativas, então os pontos críticos são máximos.
+
+As atualizações têm leitura direta. $p^{(t+1)}$ é a proporção esperada de zeros estruturais na amostra, dado o ajuste atual. $\lambda^{(t+1)}$ é a média de consultas entre os clientes que podem consultar: a soma $s$ dividida pelo número esperado desses clientes, que são os $m$ clientes com consulta mais a fração $1 - w_0^{(t)}$ dos zeros. É a média da Poisson calculada com cada zero contado apenas na proporção em que ele parece amostral.
+
+Uma consequência que será usada na Seção~\ref{sec:aplicacao}: após qualquer iteração, $(1-p^{(t+1)})\lambda^{(t+1)} = \frac{n - n_0 w_0^{(t)}}{n}\cdot\frac{s}{n - n_0 w_0^{(t)}} = \yb$. O EM acerta a média ajustada já no primeiro passo, mesmo longe do EMV.
+
+\subsection{Implementação e convergência (Questão 4)}
+
+Como o peso só depende de $p^{(t)}$ e $\lambda^{(t)}$, cada iteração calcula um único número no passo E e duas divisões no passo M. Partimos de $p = 0{,}5$ e $\lambda = 1$ nos três perfis e paramos quando o aumento da log-verossimilhança fica abaixo de $10^{-12}$.
+
+\begin{lstlisting}[caption={Algoritmo EM.}]
+em <- function(e, p = 0.5, lam = 1, tol = 1e-12, max_iter = 5000) {
+  ll <- loglik(p, lam, e)
+  for (k in 1:max_iter) {
+    # passo e
+    w0 <- p / (p + (1 - p) * exp(-lam))
+    # passo m
+    p <- e[["n0"]] * w0 / e[["n"]]
+    lam <- e[["s"]] / (e[["n"]] - e[["n0"]] * w0)
+    ll[k + 1] <- loglik(p, lam, e)
+    if (ll[k + 1] - ll[k] < tol) break
+  }
+  list(p = p, lam = lam, loglik = ll, iter = k)
+}
+\end{lstlisting}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lccccc}
+    \toprule
+    \textbf{Perfil} & \textbf{Iterações} & \textbf{$\hat p$} & \textbf{$\hat\lambda$} & \textbf{$\ell(\hat p, \hat\lambda)$} & \textbf{Razão de convergência} \\
+    \midrule
+    Baixo & 28 & 0,56442 & 1,68739 & $-457{,}877$ & 0,314 \\
+    Médio & 14 & 0,28222 & 3,01275 & $-743{,}091$ & 0,082 \\
+    Alto  &  9 & 0,08111 & 4,96793 & $-908{,}783$ & 0,013 \\
+    \bottomrule
+    \end{tabular}
+    \caption{Resultado do EM. A razão de convergência é a mediana de $(\hat\ell - \ell^{(t+1)})/(\hat\ell - \ell^{(t)})$.}
+    \label{tab:em}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/fig_em.png}
+\caption{Log-verossimilhança observada ao longo das iterações do EM (acima) e distância ao máximo em escala $\log_{10}$ (abaixo). A linha tracejada marca o máximo.}
+\label{fig:em}
+\end{figure}
+
+As estimativas coincidem com a referência até $8{,}5 \times 10^{-8}$. A log-verossimilhança nunca diminuiu: o menor incremento entre iterações foi $-2{,}3 \times 10^{-13}$, erro de arredondamento na última iteração do perfil alto. Isso confirma a propriedade de monotonicidade do EM (Dempster, Laird e Rubin 1977).
+
+Na escala logarítmica (Figura~\ref{fig:em}, abaixo), a distância ao máximo cai em linha reta, sinal de convergência linear. A razão entre distâncias sucessivas é 0,31 no perfil baixo, 0,08 no médio e 0,013 no alto. A taxa de convergência do EM é a fração da informação que falta nos dados observados (McLachlan e Krishnan 2008), e a informação que falta aqui é saber quais zeros são estruturais. O perfil baixo tem 258 zeros de origem incerta e o alto tem 35, o que explica por que o primeiro precisa de três vezes mais iterações.
+
+Comparado ao Newton-Raphson, o EM converge de forma mais lenta, mas parte de qualquer ponto sem sair do espaço paramétrico, nunca piora a verossimilhança e não exige derivadas.
+
+\section{Inferência bayesiana via MCMC}
+
+\subsection{Condicionais completas (Questão 5)}
+
+Com $p \sim \text{Beta}(1,1)$, isto é, $\pi(p) = 1$ em $(0,1)$, e $\lambda \sim \text{Gama}(1;\ 0{,}01)$ na parametrização de taxa, isto é, $\pi(\lambda) \propto e^{-0{,}01\lambda}$, a distribuição conjunta a posteriori de $(p, \lambda, \mathbf{z})$ é
+\begin{equation}
+    \pi(p, \lambda, \mathbf{z} \mid \mathbf{y}) \propto e^{-0{,}01\lambda} \prod_{i=1}^n
+    \left[p\, \mathds{1}(y_i = 0)\right]^{z_i}
+    \left[(1-p)\frac{e^{-\lambda}\lambda^{y_i}}{y_i!}\right]^{1-z_i}.
+    \label{eq:conjunta}
+\end{equation}
+\noindent Cada condicional completa é \eqref{eq:conjunta} vista como função de um bloco, com os demais fixos.
+
+Para $p$, os fatores que dependem de $p$ são $p^{\sum z_i}(1-p)^{n - \sum z_i}$, que é o núcleo de uma Beta:
+\[
+    p \mid \mathbf{z} \sim \text{Beta}\Big(1 + \sum_i z_i,\ 1 + n - \sum_i z_i\Big).
+\]
+
+Para $\lambda$, os fatores que dependem de $\lambda$ são $e^{-0{,}01\lambda}$ e, para cada $i$ com $z_i = 0$, $e^{-\lambda}\lambda^{y_i}$. O produto é $\lambda^{\sum_{z_i=0} y_i} \exp\{-(0{,}01 + \sum_{z_i=0} 1)\lambda\}$, núcleo de uma Gama com forma $1 + \sum_{z_i=0} y_i$ e taxa $0{,}01 + \sum_{z_i=0} 1$:
+\[
+    \lambda \mid \mathbf{y}, \mathbf{z} \sim \text{Gama}\Big(1 + \sum_{i:\,z_i=0} y_i,\ 0{,}01 + \sum_{i:\,z_i=0} 1\Big).
+\]
+
+Para $Z_i$, só o $i$-ésimo fator depende de $z_i$. Se $y_i > 0$, o fator com $z_i = 1$ contém $\mathds{1}(y_i = 0) = 0$, logo $Z_i = 0$ com probabilidade 1. Se $y_i = 0$, o fator vale $p$ para $z_i = 1$ e $(1-p)e^{-\lambda}$ para $z_i = 0$. Normalizando,
+\[
+    Z_i \mid \text{resto} \sim \text{Bernoulli}\left(\frac{p}{p + (1-p)e^{-\lambda}}\right).
+\]
+
+Essa probabilidade é a regra de Bayes aplicada a um zero observado: a probabilidade a priori de ser estrutural, $p$, vezes $P(Y = 0 \mid Z = 1) = 1$, dividida pela probabilidade total de zero, $\pi_0$. Ela mede a fração da probabilidade de zero que vem dos clientes que não usam o plano e é o mesmo peso $w_0$ do EM. A diferença é que o EM usa o valor esperado de $Z_i$, enquanto o Gibbs sorteia $Z_i$. Avaliada no EMV, ela vale $\hat p / \hat\pi_0 = 0{,}875$ no perfil baixo, $0{,}889$ no médio e $0{,}927$ no alto: mesmo no perfil alto, em que só 35 clientes não consultaram, 93\% desses zeros são atribuídos a clientes que não usam o plano.
+
+\subsection{Implementação (Questão 6)}
+
+Duas observações tornam o amostrador barato. Primeiro, as condicionais de $p$ e $\lambda$ dependem de $\mathbf{z}$ apenas por $K = \sum_i z_i$ e por $\sum_{z_i=0} y_i$, e esta última soma é sempre $s$, porque $y_i = 0$ quando $z_i = 1$. Segundo, os $n_0$ zeros têm a mesma probabilidade de serem estruturais, então sortear cada $Z_i$ e somar equivale a sortear $K \sim \text{Binomial}(n_0, w_0)$. Esse é o esquema de aumento de dados de Tanner e Wong (1987), e cada iteração se reduz a três sorteios:
+\[
+    K \sim \text{Binomial}\left(n_0, \tfrac{p}{p + (1-p)e^{-\lambda}}\right), \quad
+    p \sim \text{Beta}(1 + K,\ 1 + n - K), \quad
+    \lambda \sim \text{Gama}(1 + s,\ 0{,}01 + n - K).
+\]
+
+Rodamos três cadeias por perfil, a partir de $(p, \lambda) = (0{,}05;\ 0{,}5)$, $(0{,}5;\ 3)$ e $(0{,}95;\ 10)$, com 10.000 iterações cada e as 2.000 primeiras descartadas, o que deixa 24.000 amostras por perfil. Como \texttt{rbinom()}, \texttt{rbeta()} e \texttt{rgamma()} aceitam vetores de parâmetros, as nove cadeias avançam juntas: o laço tem 10.000 passos, e cada passo atualiza as nove cadeias de uma vez.
+
+\begin{lstlisting}[caption={Gibbs sampler com as nove cadeias atualizadas juntas.}]
+n_iter <- 10000
+burn <- 2000
+n_cad <- 3
+cad <- rep(perfis, each = n_cad)
+p_ini <- rep(c(0.05, 0.5, 0.95), length(perfis))
+lam_ini <- rep(c(0.5, 3, 10), length(perfis))
+
+gibbs <- function(n_iter, p, lam, a = 1, b = 1, alfa = 1, beta = 0.01) {
+  n <- est[cad, "n"]
+  n0 <- est[cad, "n0"]
+  s <- est[cad, "s"]
+  k <- length(cad)
+  sp <- sl <- matrix(NA, n_iter, k, dimnames = list(NULL, cad))
+  for (t in 1:n_iter) {
+    z <- rbinom(k, n0, p / (p + (1 - p) * exp(-lam)))
+    p <- rbeta(k, a + z, b + n - z)
+    lam <- rgamma(k, shape = alfa + s, rate = beta + n - z)
+    sp[t, ] <- p
+    sl[t, ] <- lam
+  }
+  list(p = sp, lam = sl)
+}
+
+set.seed(238550)
+cadeias <- gibbs(n_iter, p_ini, lam_ini)
+\end{lstlisting}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{llcccc}
+    \toprule
+    \textbf{Parâmetro} & \textbf{Perfil} & \textbf{Média} & \textbf{Mediana} & \textbf{IC 95\% inferior} & \textbf{IC 95\% superior} \\
+    \midrule
+    \multirow{3}{*}{$p$}
+      & Baixo & 0,5630 & 0,5637 & 0,4994 & 0,6243 \\
+      & Médio & 0,2829 & 0,2828 & 0,2352 & 0,3322 \\
+      & Alto  & 0,0833 & 0,0828 & 0,0571 & 0,1130 \\
+    \midrule
+    \multirow{3}{*}{$\lambda$}
+      & Baixo & 1,6928 & 1,6899 & 1,4537 & 1,9498 \\
+      & Médio & 3,0152 & 3,0138 & 2,8015 & 3,2368 \\
+      & Alto  & 4,9714 & 4,9705 & 4,7428 & 5,2029 \\
+    \bottomrule
+    \end{tabular}
+    \caption{Resumo a posteriori (24.000 amostras por perfil, após o descarte). Os intervalos de credibilidade são os quantis de 2,5\% e 97,5\%.}
+    \label{tab:posteriori}
+\end{table}
+
+\subsection{Diagnóstico de convergência (Questão 7)}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/fig_traco.png}
+\caption{Trajetória das três cadeias de cada perfil. A linha tracejada marca o fim do descarte (iteração 2.000).}
+\label{fig:traco}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/fig_traco_inicio.png}
+\caption{As 30 primeiras iterações das cadeias, a partir dos três pontos iniciais.}
+\label{fig:tracoinicio}
+\end{figure}
+
+Na Figura~\ref{fig:traco}, as três cadeias de cada perfil se sobrepõem por toda a trajetória, oscilam em torno do mesmo nível e não mostram tendência. A Figura~\ref{fig:tracoinicio} mostra quanto tempo o descarte de fato precisaria. Nos perfis médio e alto as cadeias se encontram em menos de dez iterações. No perfil baixo, a cadeia que parte de $(0{,}05;\ 0{,}5)$ leva cerca de 20 iterações: com $\lambda$ pequeno, a parte Poisson já explica boa parte dos zeros, poucos são sorteados como estruturais, e $p$ sobe devagar. O descarte de 2.000 iterações tem folga de duas ordens de grandeza.
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lccccccc}
+    \toprule
+    & \multicolumn{2}{c}{\textbf{$\hat R$}} & \multicolumn{2}{c}{\textbf{Tamanho efetivo}} & \multicolumn{2}{c}{\textbf{Autocorrelação lag 1}} & \\
+    \textbf{Perfil} & \textbf{$p$} & \textbf{$\lambda$} & \textbf{$p$} & \textbf{$\lambda$} & \textbf{$p$} & \textbf{$\lambda$} & \textbf{Cor$(p,\lambda)$} \\
+    \midrule
+    Baixo & 1,0002 & 1,0001 &  7.983 &  8.110 & 0,40 & 0,39 & 0,39 \\
+    Médio & 1,0000 & 1,0000 & 15.836 & 16.162 & 0,17 & 0,15 & 0,16 \\
+    Alto  & 1,0000 & 1,0001 & 20.491 & 21.177 & 0,08 & 0,03 & 0,06 \\
+    \bottomrule
+    \end{tabular}
+    \caption{Diagnósticos das cadeias após o descarte. $\hat R$ é a estatística de Gelman e Rubin (1992); o tamanho efetivo soma as três cadeias, de um total de 24.000 amostras.}
+    \label{tab:diagnostico}
+\end{table}
+
+Os diagnósticos da Tabela~\ref{tab:diagnostico} confirmam a leitura visual. O $\hat R$ de Gelman e Rubin (1992), que compara a variância entre cadeias com a variância dentro delas, fica abaixo de 1,0002 em todos os casos, longe do limite usual de 1,01. O tamanho efetivo, $N/(1 + 2\sum_k \rho_k)$ com as autocorrelações $\rho_k$ somadas até a primeira negativa (Robert e Casella 2004), vai de cerca de 8.000 no perfil baixo a 21.000 no alto, suficiente para estimar quantis de 2,5\% e 97,5\%.
+
+A autocorrelação é maior no perfil baixo pelo mesmo motivo que torna o EM mais lento ali. Com 258 zeros de origem incerta, o número sorteado de zeros estruturais $K$ depende muito dos valores atuais de $p$ e $\lambda$, e por isso cada iteração se afasta pouco da anterior. No perfil alto há apenas 35 zeros, $K$ varia pouco e as amostras ficam quase independentes.
+
+\subsection{Comparação com a máxima verossimilhança (Questão 8)}
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{llccccc}
+    \toprule
+    \textbf{Parâmetro} & \textbf{Perfil} & \textbf{\texttt{optim()}} & \textbf{EM} & \makecell{\textbf{Mediana a}\\\textbf{posteriori}} & \makecell{\textbf{IC 95\%}\\\textbf{bayesiano}} & \makecell{\textbf{IC 95\%}\\\textbf{de Wald}} \\
+    \midrule
+    \multirow{3}{*}{$p$}
+      & Baixo & 0,5644 & 0,5644 & 0,5637 & $[0{,}499;\ 0{,}624]$ & $[0{,}502;\ 0{,}627]$ \\
+      & Médio & 0,2822 & 0,2822 & 0,2828 & $[0{,}235;\ 0{,}332]$ & $[0{,}234;\ 0{,}331]$ \\
+      & Alto  & 0,0811 & 0,0811 & 0,0828 & $[0{,}057;\ 0{,}113]$ & $[0{,}053;\ 0{,}109]$ \\
+    \midrule
+    \multirow{3}{*}{$\lambda$}
+      & Baixo & 1,6874 & 1,6874 & 1,6899 & $[1{,}454;\ 1{,}950]$ & $[1{,}442;\ 1{,}933]$ \\
+      & Médio & 3,0127 & 3,0127 & 3,0138 & $[2{,}802;\ 3{,}237]$ & $[2{,}794;\ 3{,}231]$ \\
+      & Alto  & 4,9679 & 4,9679 & 4,9705 & $[4{,}743;\ 5{,}203]$ & $[4{,}736;\ 5{,}200]$ \\
+    \bottomrule
+    \end{tabular}
+    \caption{Estimativas dos três métodos. O intervalo de Wald é EMV $\pm\ 1{,}96$ erro padrão assintótico, obtido da Hessiana.}
+    \label{tab:comparacao}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{figuras/fig_posteriori.png}
+\caption{Distribuições a posteriori de $p$ e $\lambda$, com mediana, intervalo de credibilidade de 95\% e EMV.}
+\label{fig:posteriori}
+\end{figure}
+
+Os resultados são coerentes. O \texttt{optim()} e o EM concordam até a quarta casa decimal, e ambos coincidem com a solução de referência. A mediana a posteriori difere do EMV em menos de 0,002 em $p$ e de 0,003 em $\lambda$, distâncias que correspondem a menos de 12\% do erro padrão. Os intervalos de credibilidade quase coincidem com os de Wald.
+
+A concordância era esperada. Com 400 clientes por perfil e prioris pouco informativas, a posteriori é dominada pela verossimilhança, que já tem forma aproximadamente normal perto do máximo (Figura~\ref{fig:posteriori}). A maior diferença está em $p$ no perfil alto, em que a mediana a posteriori (0,0828) fica um pouco acima do EMV (0,0811) e o intervalo bayesiano fica deslocado para a direita do de Wald. Com $p$ perto de zero, a posteriori é assimétrica, com cauda à direita, e o intervalo de Wald, por ser simétrico, não capta essa assimetria.
+
+\section{Aplicação: valor anual do plano}
+\label{sec:aplicacao}
+
+\subsection{Valor esperado (Questão 9)}
+\label{sec:esperanca}
+
+Pela representação de mistura, $Y \mid Z = 1$ é igual a 0 e $Y \mid Z = 0 \sim \text{Poisson}(\lambda)$. Pela lei da esperança total,
+\begin{equation}
+    \text{E}[Y] = \text{E}\big[\text{E}[Y \mid Z]\big] = P(Z=1)\cdot 0 + P(Z=0)\cdot\lambda = (1-p)\lambda.
+    \label{eq:esperanca}
+\end{equation}
+\noindent Pela lei da variância total, como $\text{E}[Y \mid Z] = (1-Z)\lambda$ e $\text{Var}[Y \mid Z] = (1-Z)\lambda$,
+\[
+    \text{Var}[Y] = \text{E}\big[(1-Z)\lambda\big] + \text{Var}\big[(1-Z)\lambda\big] = (1-p)\lambda + p(1-p)\lambda^2 = (1-p)\lambda(1 + p\lambda).
+\]
+
+Com custo de R\$ 250,00 por consulta, o custo esperado de um cliente no ano é $250(1-p)\lambda$. Para um lucro médio de R\$ 100,00 por cliente, o valor anual a cobrar é
+\begin{equation}
+    V(p, \lambda) = 250\,(1-p)\lambda + 100.
+    \label{eq:valor}
+\end{equation}
+
+\subsection{Valor cobrado por perfil (Questão 10)}
+
+A Tabela~\ref{tab:valor} aplica \eqref{eq:valor} às estimativas de cada método. Para o Gibbs, mostramos duas versões: o valor calculado com as medianas a posteriori de $p$ e $\lambda$, como pede a questão, e a mediana a posteriori do próprio valor, calculada amostra a amostra, que vem acompanhada de um intervalo de credibilidade.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{lccccc}
+    \toprule
+    \textbf{Perfil} & \textbf{\texttt{optim()}} & \textbf{EM} & \makecell{\textbf{Gibbs}\\\textbf{(medianas)}} & \makecell{\textbf{Gibbs}\\\textbf{(mediana de $V$)}} & \textbf{IC 95\% de $V$} \\
+    \midrule
+    Baixo &   283,75 &   283,75 &   284,33 &   284,12 & $[256{,}38;\ 314{,}87]$ \\
+    Médio &   640,63 &   640,63 &   640,39 &   640,16 & $[592{,}27;\ 690{,}18]$ \\
+    Alto  & 1.241,25 & 1.241,25 & 1.239,79 & 1.239,38 & $[1.178{,}03;\ 1.301{,}00]$ \\
+    \bottomrule
+    \end{tabular}
+    \caption{Valor anual a cobrar por cliente (R\$), segundo cada método.}
+    \label{tab:valor}
+\end{table}
+
+O plano deve cobrar cerca de R\$ 284 por ano de um cliente de risco baixo, R\$ 641 de um de risco médio e R\$ 1.241 de um de risco alto.
+
+\subsection{Diferenças entre métodos e estimativas mal convergidas (Questão 11)}
+\label{sec:mal}
+
+Os valores não diferem de forma relevante entre os métodos. O \texttt{optim()} e o EM dão exatamente o mesmo valor, $250\,\yb + 100$, porque no EMV $(1-\hat p)\hat\lambda = \yb$ (Seção~\ref{sec:score}). O Gibbs difere deles em no máximo R\$ 1,87 por cliente. A incerteza das estimativas é bem maior que essas diferenças: o intervalo de credibilidade do valor tem meia largura de R\$ 29 no perfil baixo, R\$ 49 no médio e R\$ 61 no alto. No perfil alto, essa incerteza sobre o custo esperado passa da metade da margem de lucro de R\$ 100.
+
+O efeito de um método mal convergido depende de como ele erra. A Tabela~\ref{tab:mal} compara o EMV com três ajustes defeituosos: o \texttt{optim()} que para em $p \approx 0$ e reporta convergência (Seção~\ref{sec:optim}, início $p_0 = 0{,}982$, $\lambda_0 = 0{,}2$), o \texttt{optim()} interrompido após 5 iterações a partir de $p_0 = 0{,}5$, $\lambda_0 = 20$, e o EM com uma única iteração.
+
+\begin{table}[H]
+    \centering
+    \small
+    \begin{tabular}{llccccc}
+    \toprule
+    \textbf{Perfil} & \textbf{Ajuste} & \textbf{$p$} & \textbf{$\lambda$} & \textbf{Valor (R\$)} & \makecell{\textbf{DP do}\\\textbf{custo (R\$)}} & \textbf{$P(Y=0)$} \\
+    \midrule
+    \multirow{4}{*}{Baixo}
+      & EMV                       & 0,564 & 1,687 &   283,75 & 299,48 & 0,645 \\
+      & \texttt{optim()} parado em $p \approx 0$ & 0,000 & 0,735 &   283,75 & 214,33 & 0,480 \\
+      & \texttt{optim()} com 5 iterações   & 0,041 & 1,250 &   399,78 & 280,70 & 0,316 \\
+      & EM com 1 iteração          & 0,472 & 1,391 &   283,75 & 275,80 & 0,603 \\
+    \midrule
+    \multirow{4}{*}{Médio}
+      & EMV                       & 0,282 & 3,013 &   640,63 & 500,07 & 0,318 \\
+      & \texttt{optim()} parado em $p \approx 0$ & 0,000 & 2,163 &   640,63 & 367,64 & 0,115 \\
+      & \texttt{optim()} com 5 iterações   & 0,291 & 3,216 &   670,25 & 525,21 & 0,319 \\
+      & EM com 1 iteração          & 0,232 & 2,816 &   640,63 & 472,76 & 0,278 \\
+    \midrule
+    \multirow{4}{*}{Alto}
+      & EMV                       & 0,081 & 4,968 & 1.241,25 & 632,67 & 0,088 \\
+      & \texttt{optim()} parado em $p \approx 0$ & 0,000 & 4,565 & 1.241,25 & 534,15 & 0,010 \\
+      & \texttt{optim()} com 5 iterações   & 0,000 & 4,565 & 1.241,25 & 534,15 & 0,010 \\
+      & EM com 1 iteração          & 0,064 & 4,877 & 1.241,25 & 611,82 & 0,071 \\
+    \bottomrule
+    \end{tabular}
+    \caption{Valor cobrado e outras quantidades sob ajustes mal convergidos. O DP do custo é $250\sqrt{\text{Var}[Y]}$, o desvio padrão do custo anual de um cliente.}
+    \label{tab:mal}
+\end{table}
+
+O \texttt{optim()} interrompido cedo erra o valor. No perfil baixo ele cobraria R\$ 399,78 em vez de R\$ 283,75, 41\% a mais, o que numa carteira de 400 clientes representa R\$ 46.410 por ano cobrados além do necessário. No perfil médio a diferença é de R\$ 29,63 por cliente, ou R\$ 11.852 na carteira. Cobrar a mais torna o plano menos competitivo e tende a afastar justamente os clientes de menor risco. Se o erro fosse no sentido contrário, o plano teria prejuízo: um valor R\$ 100 abaixo do correto consumiria toda a margem de lucro.
+
+O \texttt{optim()} parado em $p \approx 0$ acerta o valor, por coincidência. Nesse ponto ele ajusta uma Poisson comum, cujo EMV também é $\lambda = \yb$, e a média ajustada continua igual a $\yb$. O erro aparece em todo o resto: o modelo prevê 48\% de clientes sem consulta no perfil baixo, quando a proporção observada é 64,5\%, e subestima o desvio padrão do custo anual em 28\% no perfil baixo, 26\% no médio e 16\% no alto. Para o preço médio isso não pesa, mas a dispersão do custo é o que determina a reserva que o plano precisa manter para atravessar um ano ruim, e essa reserva seria subdimensionada. Além disso, esse erro não deixa rastro: o código de convergência é 0 e a média ajustada bate com a amostral.
+
+O EM com uma iteração também acerta o valor, pela propriedade da Seção~\ref{sec:emderiv}: o passo M faz $(1-p)\lambda = \yb$ já na primeira iteração. Os parâmetros, porém, ainda estão longe do EMV, e as demais quantidades herdam esse erro.
+
+O valor cobrado depende dos parâmetros apenas por $(1-p)\lambda$, e o EMV dessa combinação é a média amostral. Um método mal convergido que preserve essa média dá o preço certo. Um método interrompido antes disso, como o \texttt{optim()} com 5 iterações, dá um preço errado sem nenhum aviso além do código de convergência 1. Qualquer decisão que use $p$ e $\lambda$ separadamente, como a reserva, a probabilidade de um cliente não usar o plano ou o desenho de um produto para quem não consulta, depende de os parâmetros terem convergido de fato.
+
+\section{Discussão}
+
+Os três perfis diferem nos dois parâmetros. A proporção de clientes que não usam o plano cai de 56\% no perfil baixo para 28\% no médio e 8\% no alto, e a taxa de consultas de quem usa sobe de 1,7 para 3,0 e 5,0 por ano. As duas coisas se somam no custo: um cliente de risco alto custa 6,2 vezes um de risco baixo, porque usa mais o plano quando o usa ($\hat\lambda$ 2,9 vezes maior) e porque é muito mais raro que não o use ($1 - \hat p$ 2,1 vezes maior). O enunciado afirma que uma parcela dos clientes nunca consulta independentemente do perfil; os dados indicam que essa parcela existe nos três perfis, mas com tamanhos muito diferentes, o que justifica a análise separada.
+
+O ZIP descreve bem os dados. Por construção, o EMV reproduz exatamente a proporção de zeros (Equação~\eqref{eq:pizero}) e a média. A variância, que o ajuste não força, também é reproduzida: o ZIP ajustado dá 1,435, 4,001 e 6,404, contra 1,453, 3,896 e 6,266 observados. Não sobra superdispersão a explicar depois de separar os zeros estruturais.
+
+Quanto aos métodos, os quatro chegaram às mesmas estimativas quando bem conduzidos, e o que os distingue é o comportamento fora do caso ideal. O \texttt{optim()} é o mais fácil de usar, mas, com a reparametrização logística, pode parar numa fronteira e reportar convergência; rodar vários pontos iniciais resolveu o problema. O Newton-Raphson converge em quatro iterações a partir dos momentos, mas falha a partir da maioria dos pontos de uma grade. O EM é o mais lento, com 9 a 28 iterações, e o único que funciona a partir de qualquer ponto sem cuidados adicionais. Para este modelo, as atualizações do EM têm forma fechada e custam duas divisões. O Gibbs sampler custa 10.000 iterações, mas entrega a distribuição a posteriori inteira, e com ela o intervalo de credibilidade do valor cobrado, que nenhum dos métodos de otimização fornece sem um passo adicional (como o método delta).
+
+O número de zeros de origem incerta explica resultados de seções diferentes: a região não côncava da verossimilhança é maior no perfil baixo, o EM é mais lento nesse perfil e o Gibbs tem ali a maior autocorrelação. Quando muitos zeros podem ter qualquer uma das duas origens, os dados separam pouco $p$ de $\lambda$, e os três métodos sentem isso cada um a seu modo.
+
+\section{Limitações}
+
+Alguns pontos limitam o alcance dos resultados:
+
+\begin{enumerate}
+    \item Os dados são simulados. As conclusões sobre os métodos valem em geral, mas os valores cobrados servem apenas como ilustração.
+
+    \item Os perfis foram analisados separadamente, como pede o enunciado. Uma regressão ZIP com o perfil como covariável em $\log[p/(1-p)]$ e em $\log \lambda$ (Lambert 1992) daria as mesmas estimativas, por ser saturada, mas permitiria incluir outras características dos clientes, como idade, e testar diferenças entre perfis.
+
+    \item A adequação do ZIP foi verificada pelos zeros, pela média e pela variância, sem um teste formal contra alternativas como a binomial negativa inflada em zero.
+
+    \item O valor cobrado usa apenas o custo esperado. Ele não incorpora a incerteza das estimativas, cujo intervalo chega a R\$ 61 no perfil alto, nem a variabilidade do custo entre clientes. Uma margem de segurança baseada no intervalo de credibilidade ou em um quantil do custo da carteira seria mais prudente.
+
+    \item A análise do Newton-Raphson usou uma grade limitada ($\lambda \le 10$) e 10 iterações. Com mais iterações, alguns inícios classificados como falha poderiam convergir.
+
+    \item A priori $\text{Gama}(1;\ 0{,}01)$ tem média 100 consultas por ano, valor fora da escala do problema. Com 400 clientes por perfil ela não pesa, mas, com amostras pequenas, uma priori calibrada na escala dos dados seria preferível.
+\end{enumerate}
+
+\section{Conclusão}
+
+O modelo ZIP foi ajustado ao número anual de consultas de cada perfil de risco por otimização numérica, Newton-Raphson, algoritmo EM e Gibbs sampler. Todos os métodos chegaram às mesmas estimativas: $\hat p = 0{,}564$ e $\hat\lambda = 1{,}687$ no perfil baixo, $\hat p = 0{,}282$ e $\hat\lambda = 3{,}013$ no médio, e $\hat p = 0{,}081$ e $\hat\lambda = 4{,}968$ no alto. As medianas a posteriori diferiram do EMV em menos de 0,003, e os intervalos de credibilidade quase coincidiram com os de Wald.
+
+As equações de score mostraram que $\hat\lambda$ é o EMV de uma Poisson truncada no zero e que a média ajustada pelo ZIP é igual à média amostral. A análise da Hessiana mostrou que a verossimilhança não é côncava em toda parte e que o Newton-Raphson depende de um bom ponto inicial; o estimador de momentos foi suficiente para a convergência em quatro iterações. O \texttt{optim()} com reparametrização logística convergiu para um ponto errado, com código de convergência 0, em 9 de 27 execuções, o que só foi detectado comparando vários pontos iniciais. O EM convergiu de qualquer ponto, com taxa linear proporcional à fração de zeros de origem incerta.
+
+O plano deve cobrar R\$ 283,75 por ano de um cliente de risco baixo, R\$ 640,63 de um de risco médio e R\$ 1.241,25 de um de risco alto. Como o valor depende apenas de $(1-p)\lambda$, cuja estimativa é a média amostral, ele é o mesmo em todos os métodos de máxima verossimilhança, e até alguns ajustes mal convergidos dão o preço certo. Um otimizador interrompido antes da convergência, porém, cobraria 41\% a mais no perfil baixo, e qualquer uso dos parâmetros separadamente, como o cálculo de reservas, exige que eles tenham convergido.
+
+\section*{Referências}
+
+\begin{list}{}{\leftmargin=1.5em \itemindent=-1.5em \itemsep=0.4em}
+    \item Dempster, Arthur P., Nan M. Laird e Donald B. Rubin (1977). «Maximum likelihood from incomplete data via the EM algorithm». Em: Journal of the Royal Statistical Society: Series B (Methodological) 39.1, pp. 1--38.
+    \item Gelman, Andrew e Donald B. Rubin (1992). «Inference from iterative simulation using multiple sequences». Em: Statistical Science 7.4, pp. 457--472.
+    \item Lambert, Diane (1992). «Zero-inflated Poisson regression, with an application to defects in manufacturing». Em: Technometrics 34.1, pp. 1--14.
+    \item McLachlan, Geoffrey J. e Thriyambakam Krishnan (2008). The EM Algorithm and Extensions. 2ª ed. Hoboken: Wiley.
+    \item Nocedal, Jorge e Stephen J. Wright (2006). Numerical Optimization. 2ª ed. New York: Springer.
+    \item Robert, Christian P. e George Casella (2004). Monte Carlo Statistical Methods. 2ª ed. New York: Springer.
+    \item Tanner, Martin A. e Wing Hung Wong (1987). «The calculation of posterior distributions by data augmentation». Em: Journal of the American Statistical Association 82.398, pp. 528--540.
+\end{list}
+
+\end{document}
